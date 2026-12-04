@@ -31,7 +31,7 @@ Peripherals</title>
 <h1
 id="programming-the-mega65--chapter-17-major-peripherals">Programming
 the MEGA65 — Chapter 17: Major Peripherals</h1>
-<p>Oct 4, 2026 · Updated Nov 16, 2026 · @Craig Taylor</p>
+<p>Oct 4, 2026 · Updated Dec 2, 2026 · @Craig Taylor</p>
 <p class="downloads">Disk image: <a href="code/ch17/ch17.d81">ch17.d81</a> holds this chapter's 8 complete programs. Each can also be downloaded from the links above its listing, and every listing has a Copy button.</p>
 <h2 id="introduction">Introduction</h2>
 <p>This chapter covers the MEGA65's remaining connections to the outside
@@ -446,10 +446,94 @@ does. This BASIC program broadcasts a minimum-size frame with type
 <p>Another computer on the same network can see the frame with a packet
 capture tool such as Wireshark. There is only one transmit buffer, so the
 next frame cannot be written until this one has gone.</p>
+<h3 id="loading-programs-over-ethernet">Loading programs over
+Ethernet</h3>
+<p>The <code>etherload</code> tool from <a href="https://github.com/MEGA65/mega65-tools">mega65-tools</a> sends a
+program from a PC to the MEGA65 over Ethernet, resets the machine into
+MEGA65 or C64 mode and, if asked, runs it. <code>mega65_ftp</code> uses
+the same mechanism to reach the SD card. Both need core release 0.96 or
+later, which added Ethernet support for these tools (<a href="https://github.com/MEGA65/mega65-core">mega65-core</a>,
+<code>release-build/Changelog.md</code>). Neither the MEGA65 Book nor the
+tools describe how the transfer works, so this section and <a href="appendices.html#appendix-k-the-etherload-protocol">Appendix K</a>
+take it from the source code.</p>
+<p>The MEGA65 listens only in <em>remote control mode</em>, which needs
+two settings at once (<a href="https://github.com/MEGA65/mega65-core">mega65-core</a>,
+<code>ethernet.vhdl</code>, <code>iomapper.vhdl</code>,
+<code>gs4510.vhdl</code>):</p>
+<table>
+<thead>
+<tr class="header">
+<th>Setting</th>
+<th>How to set it</th>
+<th>What it allows</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>DIP switch 2</td>
+<td>The switch on the mainboard. A program can read it as RCENABLED,
+bit 4 of <code>$D6E0</code></td>
+<td>The Ethernet controller recognizes the trigger frame described
+below</td>
+</tr>
+<tr class="even">
+<td>Ethernet loading</td>
+<td>SHIFT and £ together turn it on and off; a reset turns it off</td>
+<td>The CPU answers the trigger frame. While it is on, the power LED
+blinks green and yellow and the MEGA65 announces itself on the network
+once a second</td>
+</tr>
+</tbody>
+</table>
+<p>A transfer then goes like this (<a href="https://github.com/MEGA65/mega65-core">mega65-core</a>,
+<code>ethernet.vhdl</code>, <code>src/hyppo/task.asm</code>,
+<code>src/utilities/etherload.a65</code>; <a href="https://github.com/MEGA65/mega65-tools">mega65-tools</a>,
+<code>src/tools/etherload/</code>):</p>
+<ol type="1">
+<li>The PC finds the MEGA65 by its beacon: a UDP packet holding the
+word <code>mega65</code>, which the Ethernet controller itself sends to
+every IPv6 host on the local network. The packet's source is the
+MEGA65's IPv6 link-local address, which is made from its MAC
+address.</li>
+<li>The PC sends a trigger frame. The controller recognizes it in
+hardware, whatever program is running, and the CPU enters the
+Hypervisor.</li>
+<li>The Hypervisor loads <code>ETHLOAD.M65</code> from the root
+directory of the SD card into the last 512 bytes of colour RAM, at
+<code>$FF87E00</code>, and runs it. This small program takes over the
+machine.</li>
+<li>Each UDP packet the PC now sends to port 4510 carries a short
+machine-language routine followed by its data. <code>ETHLOAD.M65</code>
+calls the routine where it lies in the receive buffer. The routine
+copies the data into memory by DMA and sends the packet back to the PC
+as its acknowledgement. The PC resends any packet that is not
+acknowledged.</li>
+<li>A last packet resets the MEGA65 into MEGA65 or C64 mode and, if
+asked, types RUN, or jumps to a machine-language address.</li>
+</ol>
+<p>Because the MEGA65 simply runs what arrives, <code>ETHLOAD.M65</code>
+has no commands of its own: the PC decides what each packet does, and
+a new tool can do something new without changing the MEGA65 side.
+<code>mega65_ftp</code> uses this to load a helper program, which then
+reads and writes SD card sectors over the network. The SD card that comes with
+a core release holds <code>ETHLOAD.M65</code>. If it is missing, the
+Hypervisor keeps trying to load it, and <code>etherload</code> reports
+that the MEGA65 does not respond.</p>
+<p class="warning"><strong>Warning:</strong> In remote control mode
+anyone on the same network can stop the running program and run their
+own code on the MEGA65: nothing checks where the trigger frame or the
+packets after it come from. Turn Ethernet loading off with SHIFT and £
+when you are not using it, and use it only on a network you trust.</p>
+<p><a href="appendices.html#appendix-k-the-etherload-protocol">Appendix K</a> gives the full protocol: the beacon and trigger frames,
+the routines the PC sends and their packet layouts, how lost packets
+are resent, and the requests <code>mega65_ftp</code> sends to its
+helper.</p>
 <p>Writing a network stack, even a simple one for UDP, is a substantial
 project. The Book points to WeeIP, a TCP/IP library ported to the MEGA65,
 at <a href="https://github.com/mega65/mega65-weeip">github.com/mega65/mega65-weeip</a>,
-and its Ethernet appendix documents the controller in full.</p>
+and its Ethernet appendix documents the controller in full. <a href="appendices.html#appendix-l-network-protocols-in-brief">Appendix L</a>
+gives a short overview of the protocols such a stack has to speak: IP,
+ARP, UDP, TCP with its SYN, ACK and FIN handshakes, and TLS.</p>
 <h2 id="the-uart">The UART</h2>
 <p>The C65 included a UART, a serial port controller, and the MEGA65
 keeps its registers at <code>$D600-$D606</code> (MEGA65 Book, register
