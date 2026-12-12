@@ -31,7 +31,7 @@
 <h1
 id="programming-the-mega65--chapter-10-vocabulary-of-the-45gs02">Programming
 the MEGA65 — Chapter 10: Vocabulary of the 45GS02</h1>
-<p>Oct 4, 2026 · Updated Nov 22, 2026 · @Craig Taylor</p>
+<p>Oct 4, 2026 · Updated Dec 12, 2026 · @Craig Taylor</p>
 <h2 id="introduction">Introduction</h2>
 <p>This chapter is a reference to every instruction the 45GS02 executes,
 in alphabetical order. Each entry gives the operation, the flags it
@@ -1187,10 +1187,56 @@ assembler's documentation for the spelling it expects.</p>
 <p class="warning"><strong>Warning:</strong> STQ changes flags. Unlike STA, STQ is not
 flag-neutral. The CPU executes the <code>$42 $42</code> prefix as two
 NEG instructions before the store: A ends up unchanged, but N and Z are
-set from it (MEGA65 Book, STQ instruction entry). Don't rely on flags
-from an earlier instruction surviving an STQ. The other quad
-instructions set N and Z from their own results, so the prefix makes no
-difference to them.</p>
+set from it (MEGA65 Book, STQ instruction entry). After an STQ, N and Z
+describe the low byte, not the 32-bit value, so a branch on them can go
+the wrong way. Branch on a result before the STQ that saves it, or keep
+the flags with PHP and PLP around the STQ. The other quad instructions
+set N and Z from their own results, so the prefix makes no difference to
+them.</p>
+<p>Measured on a MEGA65 (December 2026), STQ left N and Z like this:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Value stored</th>
+<th>N and Z after STQ</th>
+<th>N and Z of the 32-bit value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>$00000600</code></td>
+<td>N = 0, Z = 1</td>
+<td>N = 0, Z = 0</td>
+</tr>
+<tr class="even">
+<td><code>$00000080</code></td>
+<td>N = 1, Z = 0</td>
+<td>N = 0, Z = 0</td>
+</tr>
+<tr class="odd">
+<td><code>$80000000</code></td>
+<td>N = 0, Z = 1</td>
+<td>N = 1, Z = 0</td>
+</tr>
+<tr class="even">
+<td><code>$00000258</code></td>
+<td>N = 0, Z = 0</td>
+<td>N = 0, Z = 0</td>
+</tr>
+</tbody>
+</table>
+<p>The last row agrees only because the low byte, <code>$58</code>,
+happens to be non-zero and positive. A test like this can pass with
+most values and fail with a few. To branch on a difference after saving
+it:</p>
+<pre><code>        ldq new
+        sec
+        sbcq old        ; N and Z describe all 32 bits
+        php             ; keep them
+        stq diff        ; sets N and Z from A
+        plp             ; the 32-bit flags again
+        beq same
+        bmi older</code></pre>
 <p><strong>Indirect quad modes</strong> are written <code>(bp)</code>
 and <code>[bp]</code> for every instruction except LDQ, which cc65
 writes <code>(bp),Z</code> and <code>[bp],Z</code>. Because Z is part of
@@ -1201,13 +1247,43 @@ all; only LDQ does, which is why cc65 writes its modes with
 and Z is set only if all 32 bits are zero.</p>
 <p><strong>Every quad instruction that changes Q changes A, X, Y and
 Z.</strong> Save any of them that hold values you still need.</p>
-<p><strong>Three NEGs in a row</strong> are not three negations of A.
-The core treats <code>$42 $42 $42</code> as a 32-bit NEG that negates
-the whole of Q (<a
+<p><strong>There is no 32-bit negate.</strong> <code>$42 $42 $42</code>
+runs as three NEG instructions, and three negations of A are one: A is
+negated and X, Y and Z are unchanged. On a MEGA65, Q =
+<code>$12345678</code> became <code>$12345688</code>, not
+<code>$EDCBA988</code>, and <code>$000000FF</code> became
+<code>$00000001</code> (measured December 2026). The core's source has
+a routine meant to negate the whole of Q for this sequence, but the
+CPU's one-cycle path takes every <code>$42</code> as a plain NEG, and
+the routine is not reached (<a
 href="https://github.com/MEGA65/mega65-core">mega65-core</a>,
-<code>gs4510.vhdl</code>). The instruction tables this chapter follows
-have no entry for it, so it is something to know about rather than to
-rely on.</p>
+<code>gs4510.vhdl</code>). A future core may make the routine work,
+so code should rely on neither result: negate Q with the routine below,
+which gives the same answer either way. The MEGA65 Book lists no NEG
+among the quad instructions. Some assemblers have accepted a NEGQ mnemonic that
+assembles to these three bytes: it does not do what its name says.</p>
+<p>To negate Q, complement it and add 1:</p>
+<pre><code>        eor #$ff        ; Q = -Q (low byte in A)
+        clc
+        adc #1
+        pha
+        txa
+        eor #$ff
+        adc #0
+        tax
+        tya
+        eor #$ff
+        adc #0
+        tay
+        tza
+        eor #$ff
+        adc #0
+        taz
+        pla</code></pre>
+<p>For a 32-bit value in memory, subtract it from zero a byte at a time:
+<code>lda #0</code>, <code>sec</code>, <code>sbc v</code>,
+<code>sta v</code>, then <code>lda #0</code>, <code>sbc v+1</code>,
+<code>sta v+1</code>, and so on for the four bytes.</p>
 <h2 id="prefixes-and-encoding-notes">Prefixes and Encoding Notes</h2>
 <p>The 45GS02 adds its extensions without new opcodes. Instead it gives
 special meaning to sequences of existing one-byte instructions placed in
@@ -1259,9 +1335,18 @@ sequence.</p>
 padding immediately before a <code>(bp),Z</code> instruction turns it
 into a flat access, and a NEG of A immediately followed by another NEG
 creates a quad prefix. A NEG placed directly before a quad instruction
-makes three in a row, which negates Q. Place padding NOPs elsewhere, do
-not negate A twice in a row, and do not end a calculation with NEG just
-before a quad instruction.</p>
+makes three in a row: the sequence is no longer a clean prefix, and what
+the CPU then does with the instruction has not been documented. Place
+padding NOPs elsewhere, do not negate A twice in a row, and do not end a
+calculation with NEG just before a quad instruction.</p>
+<p><strong>Emulators.</strong> The prefixes' side effects are where an
+emulator and the CPU most easily differ. Xemu matches the MEGA65 on
+STQ's flags, but it runs <code>$42 $42 $42</code> as a 32-bit negate,
+so code that relies on that works in Xemu and fails on a MEGA65 (<a
+href="https://github.com/lgblgblgb/xemu">Xemu</a>,
+<code>cpu65.c</code>, November 2026). Test quad code on a MEGA65 before
+trusting it, above all code that depends on what the prefix bytes do as
+ordinary NEGs and NOPs.</p>
 <h3 id="differences-from-the-65c02">Differences from the 65C02</h3>
 <p>Code written for the 65C02 mostly runs unchanged, but these
 differences can catch it out:</p>

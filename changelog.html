@@ -14,6 +14,9 @@ href="https://github.com/CTalkobt/Programming_The_Mega-65/commits/main">Git
 repository</a>.</p>
 <h2 id="2026-12-12">December 12, 2026</h2>
 <ul>
+<li>Chapter 10: <code>$42 $42 $42</code> is three NEGs and negates A alone: the 45GS02 has no 32-bit negate, as measured on a MEGA65. The chapter shows how to negate Q, warns about the NEGQ mnemonic, and adds a note on where Xemu differs.</li>
+<li>Chapter 10: STQ's flags, with a table of values measured on a MEGA65 and how to keep the 32-bit flags across the store.</li>
+<li>Chapter 7: STQ's flags with examples, and a pointer to Chapter 10 on negating Q and testing quad code on a MEGA65.</li>
 <li>Appendices: Appendix B's PETSCII chart lists 192-223 instead of 96-127, the codes the keyboard returns, and says which MEGA keys return 96 and 123-126, that 126, 222 and 255 all print π, and that INPUT returns the main codes while GET returns what was typed.</li>
 </ul>
 <h2 id="2026-12-02">December 2, 2026</h2>
@@ -79,7 +82,7 @@ repository</a>.</p>
 <li>Chapter 7: corrections to the long-branch offset base, the flags after STQ, the memory a SYS routine sees and the IRQ vector; the first program runs long enough to see and can be downloaded.</li>
 <li>Chapter 8: the takeover skeleton sets the stack pointer and its vectors; complete programs for the split screen, a cooperative window onto attic RAM, a cooperative raster interrupt and a Hypervisor file load; DMA modulo is documented as having no effect; a physical raster compare example.</li>
 <li>Chapter 9: a working USR routine and a routine that reads a BASIC string; the DATA loader has a visible effect; the worked example can report failure; fragments are no longer on the disk.</li>
-<li>Chapter 10: instruction lengths; MAP's megabyte selector; NEG NEG NEG as a 32-bit negate; more differences from the 65C02; notes reordered.</li>
+<li>Chapter 10: instruction lengths; MAP's megabyte selector; NEG NEG NEG as a 32-bit negate (wrong: corrected December 12, 2026); more differences from the 65C02; notes reordered.</li>
 <li>Chapter 11: LKUPLA and LKUPSA corrected; a KERNAL save and load example; a table of the services on <code>$D641</code>, <code>$D642</code>, <code>$D643</code> and <code>$D67F</code>; a getversion example.</li>
 <li>Chapter 12: four figures (a window onto a wider map, screen geometry, the bits of a SEAM entry, an RRB row); Plotting Pixels and Drawing Lines now follows Bitplanes; Raster Techniques is retitled The Raster Rewrite Buffer; Smooth scrolling moved to Text Modes; Perception shortened.</li>
 <li>Chapter 12: corrections. <code>plotbp</code> preserves the colour, so <code>line</code> works on bitplanes; the GOTOX Y offset is explained once; the 800-position line and the 720 displayed pixels; NORRBWRAP is in the development core only; the half-light value is 188; alpha blending, ALPHEN and SHDEMU described.</li>
