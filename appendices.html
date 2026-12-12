@@ -28,7 +28,7 @@
 <nav class="chapnav"><span><a href="ch17-major-peripherals.html">&larr; Previous</a></span><a href="index.html">Contents</a><span></span></nav>
 <h1 id="programming-the-mega65--appendices">Programming the MEGA65 —
 Appendices</h1>
-<p>Oct 4, 2026 · Updated Dec 2, 2026 · @Craig Taylor</p>
+<p>Oct 4, 2026 · Updated Dec 12, 2026 · @Craig Taylor</p>
 <ul>
 <li><a href="#appendix-a-screen-codes-and-colours">Appendix A: Screen Codes and Colours</a></li>
 <li><a href="#appendix-b-petscii-codes">Appendix B: PETSCII Codes</a></li>
@@ -704,7 +704,7 @@ control codes and graphics.</p>
 </tr>
 <tr class="even">
 <td>96-127</td>
-<td>Graphics characters</td>
+<td>The same characters as 192-223</td>
 </tr>
 <tr class="odd">
 <td>128-159</td>
@@ -716,7 +716,7 @@ control codes and graphics.</p>
 </tr>
 <tr class="odd">
 <td>192-223</td>
-<td>The same characters as 96-127</td>
+<td>Graphics characters</td>
 </tr>
 <tr class="even">
 <td>224-254</td>
@@ -724,7 +724,7 @@ control codes and graphics.</p>
 </tr>
 <tr class="odd">
 <td>255</td>
-<td>π</td>
+<td>π, as are 126 and 222</td>
 </tr>
 </tbody>
 </table>
@@ -734,10 +734,22 @@ capitals.</p>
 <p>The printable codes in the upper-case set of the standard font,
 <code>FONT C</code>, shown as in the screen code chart of Appendix
 A. Codes 0 to 31 and 128 to 159 are the control codes of the next
-section. Codes 192 to 223 show the same characters as 96 to 127, and
-the keyboard returns those higher codes: SHIFT with A gives 193, not
-97. Codes 224 to 254 show the same characters as 160 to 190, and 255
-is π.</p>
+section. Beside a character is the key that types it, and the keyboard
+returns the code listed: SHIFT with A gives 193, and SHIFT with ↑ gives
+222.</p>
+<p>Codes 96 to 127 print the same characters as 192 to 223, and codes
+224 to 254 the same as 160 to 190. Codes 126, 222 and 255 all print π.
+The keyboard returns only a few of these extra codes, with MEGA held:
+MEGA with ← gives 96 (so does CTRL with ←), and MEGA with <code>:</code>,
+<code>.</code>, <code>;</code> and <code>,</code> gives 123, 124, 125 and
+126. These are the codes of ASCII's <code>`</code>, <code>{</code>,
+<code>|</code>, <code>}</code> and <code>~</code>, but in
+<code>FONT C</code> they print the characters of 192 and 219 to 222.</p>
+<p>GET and GETKEY return the code the keyboard gives, except that a
+function key with a KEY definition returns the text of the definition.
+INPUT reads the line back from the screen instead, so it returns each
+character by the code it is listed under here: 192 to 223 for a
+character typed or printed as 96 to 127, and 255 for π.</p>
 <table>
 <thead>
 <tr class="header">
@@ -757,320 +769,320 @@ is π.</p>
 <td>Space</td>
 <td>64</td>
 <td><code>@</code></td>
-<td>96</td>
-<td><code>─</code> (SHIFT+*)</td>
 <td>160</td>
 <td>Shifted space (SHIFT+SPACE)</td>
+<td>192</td>
+<td><code>─</code> (SHIFT+*)</td>
 </tr>
 <tr class="even">
 <td>33</td>
 <td><code>!</code></td>
 <td>65</td>
 <td><code>A</code></td>
-<td>97</td>
-<td><code>♠</code> (SHIFT+A)</td>
 <td>161</td>
 <td><code>▌</code> (MEGA+K)</td>
+<td>193</td>
+<td><code>♠</code> (SHIFT+A)</td>
 </tr>
 <tr class="odd">
 <td>34</td>
 <td><code>"</code></td>
 <td>66</td>
 <td><code>B</code></td>
-<td>98</td>
-<td><code>🭲</code> (SHIFT+B)</td>
 <td>162</td>
 <td><code>▄</code> (MEGA+I)</td>
+<td>194</td>
+<td><code>🭲</code> (SHIFT+B)</td>
 </tr>
 <tr class="even">
 <td>35</td>
 <td><code>#</code></td>
 <td>67</td>
 <td><code>C</code></td>
-<td>99</td>
-<td><code>🭸</code> (SHIFT+C)</td>
 <td>163</td>
 <td><code>▔</code> (MEGA+T)</td>
+<td>195</td>
+<td><code>🭸</code> (SHIFT+C)</td>
 </tr>
 <tr class="odd">
 <td>36</td>
 <td><code>$</code></td>
 <td>68</td>
 <td><code>D</code></td>
-<td>100</td>
-<td><code>🭷</code> (SHIFT+D)</td>
 <td>164</td>
 <td><code>▁</code> (MEGA+@)</td>
+<td>196</td>
+<td><code>🭷</code> (SHIFT+D)</td>
 </tr>
 <tr class="even">
 <td>37</td>
 <td><code>%</code></td>
 <td>69</td>
 <td><code>E</code></td>
-<td>101</td>
-<td><code>🭶</code> (SHIFT+E)</td>
 <td>165</td>
 <td><code>▏</code> (MEGA+G)</td>
+<td>197</td>
+<td><code>🭶</code> (SHIFT+E)</td>
 </tr>
 <tr class="odd">
 <td>38</td>
 <td><code>&amp;</code></td>
 <td>70</td>
 <td><code>F</code></td>
-<td>102</td>
-<td><code>🭺</code> (SHIFT+F)</td>
 <td>166</td>
 <td><code>▒</code> (MEGA++)</td>
+<td>198</td>
+<td><code>🭺</code> (SHIFT+F)</td>
 </tr>
 <tr class="even">
 <td>39</td>
 <td><code>'</code></td>
 <td>71</td>
 <td><code>G</code></td>
-<td>103</td>
-<td><code>🭱</code> (SHIFT+G)</td>
 <td>167</td>
 <td><code>▕</code> (MEGA+M)</td>
+<td>199</td>
+<td><code>🭱</code> (SHIFT+G)</td>
 </tr>
 <tr class="odd">
 <td>40</td>
 <td><code>(</code></td>
 <td>72</td>
 <td><code>H</code></td>
-<td>104</td>
-<td><code>🭴</code> (SHIFT+H)</td>
 <td>168</td>
 <td><code>🮏</code> (MEGA+£)</td>
+<td>200</td>
+<td><code>🭴</code> (SHIFT+H)</td>
 </tr>
 <tr class="even">
 <td>41</td>
 <td><code>)</code></td>
 <td>73</td>
 <td><code>I</code></td>
-<td>105</td>
-<td><code>╮</code> (SHIFT+I)</td>
 <td>169</td>
 <td><code>◤</code> (SHIFT+£)</td>
+<td>201</td>
+<td><code>╮</code> (SHIFT+I)</td>
 </tr>
 <tr class="odd">
 <td>42</td>
 <td><code>*</code></td>
 <td>74</td>
 <td><code>J</code></td>
-<td>106</td>
-<td><code>╰</code> (SHIFT+J)</td>
 <td>170</td>
 <td><code>🮇</code> (MEGA+N)</td>
+<td>202</td>
+<td><code>╰</code> (SHIFT+J)</td>
 </tr>
 <tr class="even">
 <td>43</td>
 <td><code>+</code></td>
 <td>75</td>
 <td><code>K</code></td>
-<td>107</td>
-<td><code>╯</code> (SHIFT+K)</td>
 <td>171</td>
 <td><code>├</code> (MEGA+Q)</td>
+<td>203</td>
+<td><code>╯</code> (SHIFT+K)</td>
 </tr>
 <tr class="odd">
 <td>44</td>
 <td><code>,</code></td>
 <td>76</td>
 <td><code>L</code></td>
-<td>108</td>
-<td><code>🭼</code> (SHIFT+L)</td>
 <td>172</td>
 <td><code>▗</code> (MEGA+D)</td>
+<td>204</td>
+<td><code>🭼</code> (SHIFT+L)</td>
 </tr>
 <tr class="even">
 <td>45</td>
 <td><code>-</code></td>
 <td>77</td>
 <td><code>M</code></td>
-<td>109</td>
-<td><code>╲</code> (SHIFT+M)</td>
 <td>173</td>
 <td><code>└</code> (MEGA+Z)</td>
+<td>205</td>
+<td><code>╲</code> (SHIFT+M)</td>
 </tr>
 <tr class="odd">
 <td>46</td>
 <td><code>.</code></td>
 <td>78</td>
 <td><code>N</code></td>
-<td>110</td>
-<td><code>╱</code> (SHIFT+N)</td>
 <td>174</td>
 <td><code>┐</code> (MEGA+S)</td>
+<td>206</td>
+<td><code>╱</code> (SHIFT+N)</td>
 </tr>
 <tr class="even">
 <td>47</td>
 <td><code>/</code></td>
 <td>79</td>
 <td><code>O</code></td>
-<td>111</td>
-<td><code>🭽</code> (SHIFT+O)</td>
 <td>175</td>
 <td><code>▂</code> (MEGA+P)</td>
+<td>207</td>
+<td><code>🭽</code> (SHIFT+O)</td>
 </tr>
 <tr class="odd">
 <td>48</td>
 <td><code>0</code></td>
 <td>80</td>
 <td><code>P</code></td>
-<td>112</td>
-<td><code>🭾</code> (SHIFT+P)</td>
 <td>176</td>
 <td><code>┌</code> (MEGA+A)</td>
+<td>208</td>
+<td><code>🭾</code> (SHIFT+P)</td>
 </tr>
 <tr class="even">
 <td>49</td>
 <td><code>1</code></td>
 <td>81</td>
 <td><code>Q</code></td>
-<td>113</td>
-<td><code>●</code> (SHIFT+Q)</td>
 <td>177</td>
 <td><code>┴</code> (MEGA+E)</td>
+<td>209</td>
+<td><code>●</code> (SHIFT+Q)</td>
 </tr>
 <tr class="odd">
 <td>50</td>
 <td><code>2</code></td>
 <td>82</td>
 <td><code>R</code></td>
-<td>114</td>
-<td><code>🭻</code> (SHIFT+R)</td>
 <td>178</td>
 <td><code>┬</code> (MEGA+R)</td>
+<td>210</td>
+<td><code>🭻</code> (SHIFT+R)</td>
 </tr>
 <tr class="even">
 <td>51</td>
 <td><code>3</code></td>
 <td>83</td>
 <td><code>S</code></td>
-<td>115</td>
-<td><code>♥</code> (SHIFT+S)</td>
 <td>179</td>
 <td><code>┤</code> (MEGA+W)</td>
+<td>211</td>
+<td><code>♥</code> (SHIFT+S)</td>
 </tr>
 <tr class="odd">
 <td>52</td>
 <td><code>4</code></td>
 <td>84</td>
 <td><code>T</code></td>
-<td>116</td>
-<td><code>🭰</code> (SHIFT+T)</td>
 <td>180</td>
 <td><code>▎</code> (MEGA+H)</td>
+<td>212</td>
+<td><code>🭰</code> (SHIFT+T)</td>
 </tr>
 <tr class="even">
 <td>53</td>
 <td><code>5</code></td>
 <td>85</td>
 <td><code>U</code></td>
-<td>117</td>
-<td><code>╭</code> (SHIFT+U)</td>
 <td>181</td>
 <td><code>▍</code> (MEGA+J)</td>
+<td>213</td>
+<td><code>╭</code> (SHIFT+U)</td>
 </tr>
 <tr class="odd">
 <td>54</td>
 <td><code>6</code></td>
 <td>86</td>
 <td><code>V</code></td>
-<td>118</td>
-<td><code>╳</code> (SHIFT+V)</td>
 <td>182</td>
 <td><code>🮈</code> (MEGA+L)</td>
+<td>214</td>
+<td><code>╳</code> (SHIFT+V)</td>
 </tr>
 <tr class="even">
 <td>55</td>
 <td><code>7</code></td>
 <td>87</td>
 <td><code>W</code></td>
-<td>119</td>
-<td><code>○</code> (SHIFT+W)</td>
 <td>183</td>
 <td><code>🮂</code> (MEGA+Y)</td>
+<td>215</td>
+<td><code>○</code> (SHIFT+W)</td>
 </tr>
 <tr class="odd">
 <td>56</td>
 <td><code>8</code></td>
 <td>88</td>
 <td><code>X</code></td>
-<td>120</td>
-<td><code>♣</code> (SHIFT+X)</td>
 <td>184</td>
 <td><code>🮃</code> (MEGA+U)</td>
+<td>216</td>
+<td><code>♣</code> (SHIFT+X)</td>
 </tr>
 <tr class="even">
 <td>57</td>
 <td><code>9</code></td>
 <td>89</td>
 <td><code>Y</code></td>
-<td>121</td>
-<td><code>🭵</code> (SHIFT+Y)</td>
 <td>185</td>
 <td><code>▃</code> (MEGA+O)</td>
+<td>217</td>
+<td><code>🭵</code> (SHIFT+Y)</td>
 </tr>
 <tr class="odd">
 <td>58</td>
 <td><code>:</code></td>
 <td>90</td>
 <td><code>Z</code></td>
-<td>122</td>
-<td><code>♦</code> (SHIFT+Z)</td>
 <td>186</td>
 <td><code>🭿</code> (SHIFT+@)</td>
+<td>218</td>
+<td><code>♦</code> (SHIFT+Z)</td>
 </tr>
 <tr class="even">
 <td>59</td>
 <td><code>;</code></td>
 <td>91</td>
 <td><code>[</code></td>
-<td>123</td>
-<td><code>┼</code> (SHIFT++)</td>
 <td>187</td>
 <td><code>▖</code> (MEGA+F)</td>
+<td>219</td>
+<td><code>┼</code> (SHIFT++)</td>
 </tr>
 <tr class="odd">
 <td>60</td>
 <td><code>&lt;</code></td>
 <td>92</td>
 <td><code>£</code></td>
-<td>124</td>
-<td><code>🮌</code> (MEGA+-)</td>
 <td>188</td>
 <td><code>▝</code> (MEGA+C)</td>
+<td>220</td>
+<td><code>🮌</code> (MEGA+-)</td>
 </tr>
 <tr class="even">
 <td>61</td>
 <td><code>=</code></td>
 <td>93</td>
 <td><code>]</code></td>
-<td>125</td>
-<td><code>│</code> (SHIFT+-)</td>
 <td>189</td>
 <td><code>┘</code> (MEGA+X)</td>
+<td>221</td>
+<td><code>│</code> (SHIFT+-)</td>
 </tr>
 <tr class="odd">
 <td>62</td>
 <td><code>&gt;</code></td>
 <td>94</td>
 <td><code>↑</code></td>
-<td>126</td>
-<td><code>π</code> (SHIFT+↑)</td>
 <td>190</td>
 <td><code>▘</code> (MEGA+V)</td>
+<td>222</td>
+<td><code>π</code> (SHIFT+↑)</td>
 </tr>
 <tr class="even">
 <td>63</td>
 <td><code>?</code></td>
 <td>95</td>
 <td><code>←</code></td>
-<td>127</td>
-<td><code>◥</code> (MEGA+*)</td>
 <td>191</td>
 <td><code>▚</code> (MEGA+B)</td>
+<td>223</td>
+<td><code>◥</code> (MEGA+*)</td>
 </tr>
 </tbody>
 </table>
