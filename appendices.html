@@ -3024,14 +3024,18 @@ iomap.txt</a>).</p>
 </tr>
 <tr class="even">
 <td><code>$DE00-$DFFF</code></td>
-<td>Cartridge I/O areas</td>
+<td>Cartridge I/O areas, or a buffer mapped there</td>
 <td><a href="ch17-major-peripherals.html">17</a></td>
 </tr>
 </tbody>
 </table>
 <p>When <code>CRAM2K</code> in <code>$D030</code> is set,
 <code>$DC00-$DFFF</code> shows the second kilobyte of colour RAM in
-place of the CIAs and cartridge I/O (Chapter 5).</p>
+place of the CIAs and cartridge I/O (Chapter 5). <code>$DE00-$DFFF</code>
+can also show the sector buffer or the Ethernet buffers; the core's
+GeoRAM registers do not page memory there (Chapter 17, <a
+href="ch17-major-peripherals.html#georam-and-the-reu">GeoRAM and the
+REU</a>).</p>
 <h3 id="the-top-of-memory">The Top of Memory</h3>
 <table>
 <thead>

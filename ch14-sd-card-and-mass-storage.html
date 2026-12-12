@@ -31,7 +31,7 @@ Storage</title>
 <h1
 id="programming-the-mega65--chapter-14-the-sd-card-and-mass-storage">Programming
 the MEGA65 — Chapter 14: The SD Card and Mass Storage</h1>
-<p>Oct 4, 2026 · Updated Nov 13, 2026 · @Craig Taylor</p>
+<p>Oct 4, 2026 · Updated Dec 12, 2026 · @Craig Taylor</p>
 <p class="downloads">Disk image: <a href="code/ch14/ch14.d81">ch14.d81</a> holds this chapter's 2 complete programs. Each can also be downloaded from the links above its listing, and every listing has a Copy button.</p>
 <h2 id="introduction">Introduction</h2>
 <p>In West's book this chapter covered the C64's cassette tape. The
@@ -555,7 +555,7 @@ partition they belong to (<a href="https://github.com/MEGA65/mega65-core">mega65
 <tbody>
 <tr class="odd">
 <td><code>$D680</code></td>
-<td>Write a command; read the status. Commands: <code>$02</code> read the sector, <code>$03</code> write it, <code>$C0</code> and <code>$C1</code> choose the internal or the external card. Status: bits 0 and 1 are set while the controller or the card is busy, bit 4 is set for an SDHC card, and bits 5 and 6 report an error</td>
+<td>Write a command; read the status. Commands: <code>$02</code> read the sector, <code>$03</code> write it, <code>$C0</code> and <code>$C1</code> choose the internal or the external card, <code>$81</code> maps the sector buffer at <code>$DE00-$DFFF</code> and <code>$82</code> unmaps it (Chapter 17, <a href="ch17-major-peripherals.html#georam-and-the-reu">GeoRAM and the REU</a>). Status: bits 0 and 1 are set while the controller or the card is busy, bit 4 is set for an SDHC card, and bits 5 and 6 report an error</td>
 </tr>
 <tr class="even">
 <td><code>$D681-$D684</code></td>

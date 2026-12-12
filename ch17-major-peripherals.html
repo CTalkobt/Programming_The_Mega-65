@@ -31,7 +31,7 @@ Peripherals</title>
 <h1
 id="programming-the-mega65--chapter-17-major-peripherals">Programming
 the MEGA65 — Chapter 17: Major Peripherals</h1>
-<p>Oct 4, 2026 · Updated Dec 2, 2026 · @Craig Taylor</p>
+<p>Oct 4, 2026 · Updated Dec 12, 2026 · @Craig Taylor</p>
 <p class="downloads">Disk image: <a href="code/ch17/ch17.d81">ch17.d81</a> holds this chapter's 8 complete programs. Each can also be downloaded from the links above its listing, and every listing has a Copy button.</p>
 <h2 id="introduction">Introduction</h2>
 <p>This chapter covers the MEGA65's remaining connections to the outside
@@ -276,6 +276,161 @@ effect</td>
 these up before starting the machine, and most programs never need to
 touch them.</p>
 <p>Switch the computer off before inserting or removing a cartridge.</p>
+<h3 id="georam-and-the-reu">GeoRAM and the REU</h3>
+<p>On a C64, a GeoRAM cartridge shows 256 bytes of its own memory at
+<code>$DE00-$DEFF</code>. Two write-only registers choose which 256:
+<code>$DFFE</code> selects a page, 0 to 63, within a 16KB block, and
+<code>$DFFF</code> selects the block, so a 512KB GeoRAM has 32 blocks.
+GEOS uses one as a RAM disk. A Commodore REU works differently: it
+copies memory by DMA, programmed through registers at
+<code>$DF00</code>.</p>
+<p>The MEGA65 core has the beginnings of both, and neither works as the
+cartridge does. The REU is only a stub: the code to start a transfer has
+not been written. The GeoRAM is a simulation in name only. The core
+latches writes to <code>$DFFF</code> and <code>$DFFE</code> as the block
+and page, and <code>$D670</code> and <code>$D671</code> hold a base
+address in megabytes and a block mask (reset to <code>$08</code>, a
+128KB GeoRAM), which only the Hypervisor can read or write and which it
+never sets. But the core computes the GeoRAM address for an access to
+the window and then replaces it with the ordinary one, so the window
+never shows the page chosen (<a
+href="https://github.com/MEGA65/mega65-core">mega65-core</a>,
+<code>gs4510.vhdl</code>, December 2026). A test on a MEGA65 (December
+2026) chose block 0, page <code>$0F</code>, and wrote 256 bytes through
+<code>$DE00</code>. Every byte landed in the memory that was mapped at
+<code>$DE00</code> at the time, and none in the page the GeoRAM should
+have reached.</p>
+<p>What <code>$DE00-$DFFF</code> really gives a program, then, is a
+view of one of three MEGA65 buffers, mapped there in place of the
+cartridge I/O areas. The GeoRAM registers latch only while one of them
+is mapped, since otherwise <code>$DFFE</code> and <code>$DFFF</code> go
+to the cartridge port. Each buffer is also at a fixed address that is
+always there, which is usually the better way to reach it:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Buffer</th>
+<th>To show it at <code>$DE00</code></th>
+<th>Always at</th>
+<th>Described in</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>The 512-byte sector buffer of the SD card or the floppy
+controller (<code>$D689</code> bit 7 chooses which)</td>
+<td>Write <code>$81</code> to <code>$D680</code>; <code>$82</code>
+unmaps it</td>
+<td><code>$FFD6E00</code></td>
+<td>Chapter 14, <a
+href="ch14-sd-card-and-mass-storage.html#reading-sectors-of-the-card">Reading
+sectors of the card</a>; the floppy controller's registers,
+<code>$D080-$D09F</code>, are listed in <a
+href="appendices.html#appendix-i-memory-map">Appendix I</a></td>
+</tr>
+<tr class="even">
+<td>The second kilobyte of colour RAM, at
+<code>$DC00-$DFFF</code></td>
+<td>Set CRAM2K, bit 0 of <code>$D030</code></td>
+<td><code>$FF80400</code></td>
+<td>Chapter 5, <a
+href="ch05-mega65-architecture.html#the-d030-rom-bits">The
+<code>$D030</code> ROM bits</a></td>
+</tr>
+<tr class="odd">
+<td>The Ethernet buffers, at <code>$D800-$DFFF</code></td>
+<td>The <code>"ET"</code> knock, which selects the I/O personality
+with Ethernet</td>
+<td><code>$FFDE800</code></td>
+<td><a href="#ethernet">Ethernet</a>, below; Chapter 5, <a
+href="ch05-mega65-architecture.html#the-knock">The knock</a></td>
+</tr>
+</tbody>
+</table>
+<p>Mapping any of them takes away the CIAs or the cartridge I/O areas
+for as long as it lasts, so turn interrupts off first (see the warning
+on CRAM2K in Chapter 5).</p>
+<p>Code written for a GeoRAM can be ported by keeping its pages in
+attic RAM and copying the current one in and out of a 256-byte buffer
+with DMA. These routines give a 512KB GeoRAM at
+<code>$8000000</code>: set <code>geoblock</code> (0 to 31) and
+<code>geopage</code> (0 to 63), call <code>geo_read</code> to fetch the
+page into <code>geowin</code>, and call <code>geo_write</code> to store
+<code>geowin</code> back after changing it. The DMA lists must be in
+bank 0, because the routines start the job with <code>$D702</code> and
+<code>$D704</code> set to 0:</p>
+<pre><code>geo_read
+        jsr geo_addr
+        lda #&gt;geo_in
+        ldx #&lt;geo_in
+        bra geo_go
+geo_write
+        jsr geo_addr
+        lda #&gt;geo_out
+        ldx #&lt;geo_out
+geo_go  ldy #$00
+        sty $d702       ; list in bank 0
+        sty $d704       ; list in megabyte 0
+        sta $d701
+        stx $d705       ; start the enhanced job
+        rts
+
+geo_addr                ; attic offset = block * $4000 + page * $100
+        lda geoblock
+        asl
+        asl
+        asl
+        asl
+        asl
+        asl             ; bits 1-0 of the block into bits 7-6
+        ora geopage     ; the page, 0 to 63, into bits 5-0
+        sta gi_src+1
+        sta go_dst+1
+        lda geoblock
+        lsr
+        lsr             ; block / 4: the bank within megabyte $80
+        sta gi_sbk
+        sta go_dbk
+        rts
+
+geoblock .byte 0
+geopage  .byte 0
+geowin   .fill 256
+
+geo_in  .byte $0a       ; F018A format
+        .byte $80, $80  ; source megabyte $80 (attic RAM)
+        .byte $81, $00  ; destination megabyte $00 (chip RAM)
+        .byte $00       ; end of options
+        .byte $00       ; command: copy
+        .word 256       ; one page
+gi_src  .word $0000     ; source address: set by geo_addr
+gi_sbk  .byte $00       ; source bank: set by geo_addr
+        .word geowin    ; destination
+        .byte $00       ; destination bank 0
+        .word $0000     ; modulo, unused
+
+geo_out .byte $0a       ; F018A format
+        .byte $80, $00  ; source megabyte $00 (chip RAM)
+        .byte $81, $80  ; destination megabyte $80 (attic RAM)
+        .byte $00       ; end of options
+        .byte $00       ; command: copy
+        .word 256       ; one page
+        .word geowin    ; source
+        .byte $00       ; source bank 0
+go_dst  .word $0000     ; destination address: set by geo_addr
+go_dbk  .byte $00       ; destination bank: set by geo_addr
+        .word $0000     ; modulo, unused</code></pre>
+<p>On a MEGA65 (December 2026), pages written with
+<code>geo_write</code> were found at the expected attic addresses, from
+block 0 page 0 at <code>$8000000</code> to block 31 page 63 at
+<code>$807FF00</code>, and <code>geo_read</code> brought each back
+intact. A program that reads <code>$DE00</code> directly must be changed
+to read <code>geowin</code> instead, and to call the routines when it
+changes page. Chapter 8's <a
+href="ch08-ml-methods-specific-to-the-mega65.html#reaching-any-megabyte">Reaching
+any megabyte</a> explains the megabyte options, and Chapter 5's <a
+href="ch05-mega65-architecture.html#attic-ram">Attic RAM</a> notes the
+boards that lack attic RAM.</p>
 <h2 id="ethernet">Ethernet</h2>
 <p>The MEGA65 has an Ethernet port. Its everyday use is file transfer
 with M65Connect and mega65_ftp, as Chapter 14 described, but programs
