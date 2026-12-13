@@ -14,6 +14,8 @@ href="https://github.com/CTalkobt/Programming_The_Mega-65/commits/main">Git
 repository</a>.</p>
 <h2 id="2026-12-12">December 12, 2026</h2>
 <ul>
+<li>Chapter 15: new section, The Floppy Controller: the F011 registers and commands at <code>$D080-$D08A</code>, how DOS blocks map to physical sectors, the side bit, a program that reads a disk's name straight from its header, writing and formatting, and a warning that a disk image does not reject a sector or track out of range. It notes that auto-tune (<code>$D696</code> bit 7) is on when the bit is set, not clear as the MEGA65 Book says.</li>
+<li>Chapter 17: the GeoRAM table points to the new floppy controller section.</li>
 <li>Chapter 17: new section, GeoRAM and the REU: the core's GeoRAM registers never page memory and its REU is a stub, as checked in the VHDL and on a MEGA65; what <code>$DE00-$DFFF</code> really shows (the sector buffer, the second KB of colour RAM or the Ethernet buffers) and where each is described; and routines, tested on a MEGA65, that keep a 512KB GeoRAM's pages in attic RAM.</li>
 <li>Chapter 14: <code>$D680</code> commands <code>$81</code> and <code>$82</code> map and unmap the sector buffer at <code>$DE00</code>.</li>
 <li>Appendices: Appendix I's I/O map notes the buffers that can appear at <code>$DE00-$DFFF</code>.</li>

@@ -31,8 +31,8 @@ Drive</title>
 <h1
 id="programming-the-mega65--chapter-15-using-the-disk-drive">Programming
 the MEGA65 — Chapter 15: Using the Disk Drive</h1>
-<p>Oct 4, 2026 · Updated Nov 16, 2026 · @Craig Taylor</p>
-<p class="downloads">Disk image: <a href="code/ch15/ch15.d81">ch15.d81</a> holds this chapter's 10 complete programs. Each can also be downloaded from the links above its listing, and every listing has a Copy button.</p>
+<p>Oct 4, 2026 · Updated Dec 12, 2026 · @Craig Taylor</p>
+<p class="downloads">Disk image: <a href="code/ch15/ch15.d81">ch15.d81</a> holds this chapter's 11 complete programs. Each can also be downloaded from the links above its listing, and every listing has a Copy button.</p>
 <h2 id="introduction">Introduction</h2>
 <p>Most of this chapter applies equally to a disk image on the SD card,
 the MEGA65's internal 3.5" drive and a Commodore drive on the IEC port.
@@ -837,6 +837,218 @@ return, exactly as the listing reads its file.</p>
 <p>For files on the SD card outside disk images, and for loading large
 files into attic RAM, use the Hypervisor services described in Chapters
 8 and 14 instead.</p>
+<h2 id="the-floppy-controller">The Floppy Controller</h2>
+<p>Beneath the DOS is a floppy controller compatible with the C65's
+F011, part of the MEGA65's 45IO27 I/O controller, with its registers at
+<code>$D080-$D08A</code>. The same registers serve the internal drive,
+a second drive on the same cable, and the D81 images mounted on drives
+0 and 1: when an image is mounted, the core reads and writes the image
+on the SD card instead of a disk, so code written for one works with
+the other (MEGA65 Book, 45IO27 appendix). A program uses the controller
+directly to read or write whole sectors without the DOS, for a disk
+editor, a fast loader or a disk format the DOS does not know.</p>
+<h3 id="the-controllers-registers">The controller's registers</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Register</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>$D080</code></td>
+<td>Control. Bits 0-2 select the drive: 0 is the internal drive, 1 a
+second drive on the internal cable. Bit 3 selects the head (see
+below), bit 4 swaps the two halves of the sector buffer, bit 5 turns on
+the motor and the drive LED, and bit 6 makes the LED blink. Bit 7
+enables interrupts, which the core does not implement</td>
+</tr>
+<tr class="even">
+<td><code>$D081</code></td>
+<td>Command, from the table below</td>
+</tr>
+<tr class="odd">
+<td><code>$D082</code></td>
+<td>Status A, read only. Bit 7 BUSY: a command is running. Bit 6 DRQ:
+a byte is ready at <code>$D087</code>. Bit 5 EQ: the buffer is full or
+empty. Bit 4 RNF: the sector was not found. Bit 3 CRC: the sector's
+checksum was wrong. Bit 2 LOST: the program did not take a byte in
+time. Bit 1 PROT: the disk is write-protected. Bit 0 TK0: the head is
+over track 0</td>
+</tr>
+<tr class="even">
+<td><code>$D083</code></td>
+<td>Status B, read only. Bit 7 RDREQ: the sector was found during a
+read. Bit 6 WTREQ: the same during a write. Bit 4 WGATE: the drive is
+writing. Bit 3 DISKIN: a disk is in the drive. Bit 2 INDEX: the index
+hole. Bit 0 DSKCHG: the disk has been changed</td>
+</tr>
+<tr class="odd">
+<td><code>$D084</code>, <code>$D085</code>, <code>$D086</code></td>
+<td>Track (0-79), sector (1-10) and side (0 or 1) to read or
+write</td>
+</tr>
+<tr class="even">
+<td><code>$D087</code></td>
+<td>Data: the sector buffer a byte at a time</td>
+</tr>
+<tr class="odd">
+<td><code>$D089</code></td>
+<td>Step rate, in units of 62.5 microseconds; 128 gives 8
+milliseconds</td>
+</tr>
+<tr class="even">
+<td><code>$D696</code> bit 7</td>
+<td>Auto-tune: while it is set, a read or write finds the right track
+from the sector headers and steps the head there itself. It is set at
+reset</td>
+</tr>
+<tr class="odd">
+<td><code>$FFD6C00-$FFD6DFF</code></td>
+<td>The 512-byte sector buffer, while bit 7 of <code>$D689</code> is
+clear (Chapter 14); it can also be mapped at <code>$DE00</code>
+(Chapter 17, <a
+href="ch17-major-peripherals.html#georam-and-the-reu">GeoRAM and the
+REU</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>(<a href="https://github.com/MEGA65/mega65-core">mega65-core</a>, <code>sdcardio.vhdl</code>.) The MEGA65 Book says auto-tune is enabled by clearing bit
+7 of <code>$D696</code>, but the core enables it with the bit set, and
+a MEGA65 read <code>$80</code> there after a reset (December
+2026).</p>
+<table>
+<thead>
+<tr class="header">
+<th>Command</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>$40</code></td>
+<td>Read the sector into the buffer</td>
+</tr>
+<tr class="even">
+<td><code>$80</code>, <code>$84</code></td>
+<td>Write the buffer to the sector; <code>$84</code> adds write
+precompensation, which real disks need</td>
+</tr>
+<tr class="odd">
+<td><code>$10</code>, <code>$18</code></td>
+<td>Step the head out, towards track 0, or in</td>
+</tr>
+<tr class="even">
+<td><code>$14</code></td>
+<td>Wait one step interval without stepping</td>
+</tr>
+<tr class="odd">
+<td><code>$20</code></td>
+<td>Wait for the motor to spin up, about a second</td>
+</tr>
+<tr class="even">
+<td><code>$01</code></td>
+<td>Reset the buffer pointers</td>
+</tr>
+<tr class="odd">
+<td><code>$A0</code>, <code>$A4</code></td>
+<td>Format the track, with <code>$A4</code> adding write
+precompensation; real drives only</td>
+</tr>
+</tbody>
+</table>
+<p>Adding 1 to a read or write command transfers the data a byte at a
+time through <code>$D087</code> instead of the buffer. Avoid it on the
+MEGA65: with a disk image the whole sector moves at once, faster than a
+program can keep up (MEGA65 Book, 45IO27 appendix). Each command
+sets BUSY until it finishes; wait for BUSY to clear before giving the
+next.</p>
+<h3 id="logical-and-physical-sectors">Logical and physical sectors</h3>
+<p>The DOS shows a disk as 80 tracks of 40 blocks of 256 bytes, but the
+disk holds 80 tracks of 10 sectors of 512 bytes on each side, so each
+physical sector holds two blocks. For the DOS's track <em>t</em> (1-80)
+and sector <em>s</em> (0-39):</p>
+<ul>
+<li>the physical track is <em>t</em> - 1;</li>
+<li>the side is 0 for <em>s</em> below 20 and 1 for the rest;</li>
+<li>the physical sector is (<em>s</em> MOD 20) / 2 + 1, dropping the
+fraction;</li>
+<li>an even <em>s</em> is the first half of the 512-byte buffer and an
+odd <em>s</em> the second half.</li>
+</ul>
+<p>So the header of a D81, track 40 sector 0, is the first half of
+physical track 39, side 0, sector 1, and the first BAM block, track 40
+sector 1, is the second half of the same sector (MEGA65 Book, 45IO27
+appendix).</p>
+<p>The side needs care. For a disk image the core uses only
+<code>$D086</code>: the image's 512-byte sector number is track × 20 +
+side × 10 + sector - 1. For a real disk, <code>$D086</code> is the side
+the controller expects to find in the sector headers, and bit 3 of
+<code>$D080</code> chooses the head. The DOS sets that bit for side 0
+and clears it for side 1 (MEGA65 ROM source, <code>dos.src</code>,
+<code>sidemask</code>), so set both, the same way, and the code works
+with disks and images alike (<a href="https://github.com/MEGA65/mega65-core">mega65-core</a>, <code>sdcardio.vhdl</code>).</p>
+<p>In Xemu, with a test image whose every 512-byte sector starts with
+its own number, reads gave exactly these numbers: track 39 side 1
+sector 1 is sector 790, and track 79 side 1 sector 10 is sector 1599,
+the last. Bit 3 of <code>$D080</code> made no difference to an image,
+and the D81 header and first BAM block came back in the two halves of
+one buffer, as above.</p>
+<p class="warning"><strong>Warning:</strong> for a disk image the
+controller checks the track and sector only loosely. A sector of 11 to
+20 on side 0 does not fail: it reaches the sectors of side 1, so track
+1 sector 11 reads track 1 side 1 sector 1 (in the core's formula and in
+Xemu). A track of 80 or more makes the core go to the first sector of
+the image, without an error (<a href="https://github.com/MEGA65/mega65-core">mega65-core</a>, <code>sdcardio.vhdl</code>); Xemu reports RNF instead. A read
+can then return the wrong data, and on the MEGA65 a write can overwrite
+the wrong sector or the start of the disk. Check the track and sector
+before writing.</p>
+<h3 id="reading-a-sector">Reading a sector</h3>
+<p>To read a sector, show the floppy buffer by clearing bit 7 of
+<code>$D689</code>, select the drive and side and turn the motor on
+with <code>$D080</code>, give the spin-up command and wait, set the
+track, sector and side, give the read command, and wait for BUSY to
+clear. RNF or CRC then means the read failed; otherwise the sector is in
+the buffer. With auto-tune on, the controller finds the track itself;
+without it, step the head with <code>$10</code> and <code>$18</code>,
+waiting for BUSY after each step, and use TK0 to find track 0. This
+program prints the name of the disk in drive 0, from its header:</p>
+<pre data-download="code/ch15/reading-a-sector.bas code/ch15/reading-a-sector.prg"><code>10 POKE $D689, PEEK($D689) AND $7F : REM SHOW THE FLOPPY BUFFER
+20 POKE $D080, $28                  : REM DRIVE 0, MOTOR ON, SIDE 0
+30 POKE $D081, $20                  : REM WAIT FOR SPIN-UP
+40 DO WHILE PEEK($D082) AND $80 : LOOP
+50 POKE $D084, 39, 1, 0             : REM TRACK 39, SECTOR 1, SIDE 0
+60 POKE $D081, $40                  : REM READ THE SECTOR
+70 DO WHILE PEEK($D082) AND $80 : LOOP
+80 IF PEEK($D082) AND $18 THEN PRINT "READ ERROR" : GOTO 130
+90 B = $FFD6C00
+100 PRINT "DISK NAME: ";
+110 FOR I = 4 TO 19 : C = PEEK(B + I) : IF C &lt;&gt; $A0 THEN PRINT CHR$(C);
+120 NEXT : PRINT
+130 POKE $D080, 0                   : REM MOTOR OFF</code></pre>
+<p>Line 50 fills the three registers from <code>$D084</code> with one
+POKE. The name is 16 characters from byte 4 of the header, padded with
+<code>$A0</code>. In Xemu, with this chapter's disk image mounted, the
+program prints <code>DISK NAME: CH15 PROGRAMS</code>. With no disk in
+the drive and no image mounted, the read ends at once with RNF set.</p>
+<h3 id="writing-and-formatting">Writing and formatting</h3>
+<p>Writing is the same, except that the program fills the buffer with
+all 512 bytes first and gives <code>$84</code> instead of
+<code>$40</code>. PROT in <code>$D082</code> shows a write-protected
+disk or image. Sectors written this way change the disk behind the
+DOS's back, so close every file on the drive first and treat the
+directory and BAM with the care described under <a
+href="#reading-blocks-directly">Reading blocks directly</a>.</p>
+<p>The <code>$A0</code> and <code>$A4</code> commands format a whole
+track on a real disk in one go, with the inter-sector gaps a 1581 or
+PC format expects. The controller can also run at variable data rates
+for HD disks, and with DMA options <code>$0D</code> to <code>$0F</code>
+the DMA controller reads or writes the raw flux of a track, which lets
+a program read almost any disk format; the MEGA65 Book's 45IO27
+appendix and <code>floppytest.c</code> in <a
+href="https://github.com/MEGA65/mega65-tools">mega65-tools</a> cover
+these.</p>
 <h2 id="summary">Summary</h2>
 <ul>
 <li><strong>Units and drives.</strong> Units 8 to 11 are disk drives;
@@ -865,6 +1077,12 @@ R</code> recovers them on the MEGA65's own drives.</li>
 <code>AUTOBOOT.C65</code>.</li>
 <li><strong>Machine language.</strong> SETBNK, SETLFS, SETNAM, OPEN,
 CHKIN, BASIN and CLOSE work as on a C64.</li>
+<li><strong>The floppy controller.</strong> <code>$D080-$D08A</code>
+read and write 512-byte sectors of the internal drive or a mounted D81
+image directly. A DOS block (<em>t</em>, <em>s</em>) is in physical
+track <em>t</em> - 1, side <em>s</em> DIV 20, sector (<em>s</em> MOD
+20) / 2 + 1; set <code>$D086</code> and bit 3 of <code>$D080</code>
+for the side.</li>
 </ul>
 <p>Chapter 16 covers the control ports.</p>
 <nav class="chapnav"><span><a href="ch14-sd-card-and-mass-storage.html">&larr; Previous</a></span><a href="index.html">Contents</a><span><a href="ch16-control-ports.html">Next &rarr;</a></span></nav>
