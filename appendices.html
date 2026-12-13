@@ -28,7 +28,7 @@
 <nav class="chapnav"><span><a href="ch17-major-peripherals.html">&larr; Previous</a></span><a href="index.html">Contents</a><span></span></nav>
 <h1 id="programming-the-mega65--appendices">Programming the MEGA65 —
 Appendices</h1>
-<p>Oct 4, 2026 · Updated Dec 12, 2026 · @Craig Taylor</p>
+<p>Oct 4, 2026 · Updated Dec 13, 2026 · @Craig Taylor</p>
 <ul>
 <li><a href="#appendix-a-screen-codes-and-colours">Appendix A: Screen Codes and Colours</a></li>
 <li><a href="#appendix-b-petscii-codes">Appendix B: PETSCII Codes</a></li>
@@ -1548,8 +1548,8 @@ gives the binary digits.</p>
 <code>$A9</code>. Mode abbreviations are those of Chapter 10: bp is base
 page, <code>(bp),Z</code> indirect indexed by Z, rel16 a 16-bit branch,
 and <code>(d,SP),Y</code> stack-relative. The 45GS02's flat and quad
-instructions are prefixed forms of these opcodes, as Chapter 10
-describes. This map follows the cc65 CPU reference and the Book's
+instructions are prefixed forms of these opcodes, mapped under <a
+href="#prefixed-opcodes">Prefixed Opcodes</a> below. This map follows the cc65 CPU reference and the Book's
 4510/45GS02 opcode table (MEGA65 Book, Appendix L). Opcode
 <code>$62</code> uses the cc65 name RTN; the Book writes the same
 instruction as <code>RTS #$nn</code>.</p>
@@ -1949,17 +1949,306 @@ with A as the operand, it is one byte. With imm, bp, <code>bp,X</code>,
 abs, <code>abs,X</code>, <code>abs,Y</code>, <code>(abs)</code>,
 <code>(abs,X)</code>, rel16 or imm16, and for BBR and BBS, it is three
 bytes.</p>
-<p>The flat and quad instructions have no opcodes of their own. A
-prefix of <code>$EA</code> in front of a <code>(bp),Z</code> instruction
-makes it use a 32-bit pointer, written <code>[bp],Z</code>. A prefix of
-<code>$42 $42</code> makes an instruction work on Q instead of A, and
-<code>$42 $42 $EA</code> does both. Each prefix byte adds one to the
-length. <a
+<h3 id="prefixed-opcodes">Prefixed Opcodes</h3>
+<p>The flat and quad instructions have no opcodes of their own. They
+are the opcodes above with prefix bytes in front, and each prefix byte
+adds one to the instruction's length. A prefix of <code>$EA</code> in
+front of a <code>(bp),Z</code> instruction makes it use a 32-bit
+pointer, written <code>[bp],Z</code>. A prefix of <code>$42 $42</code>
+makes an instruction work on Q instead of A, and <code>$42 $42
+$EA</code> does both. <a
 href="ch10-vocabulary-of-the-45gs02.html#prefixes-and-encoding-notes">Chapter
-10, Prefixes and Encoding Notes</a> lists the prefixes and their
-effects, and <a
+10, Prefixes and Encoding Notes</a> explains the prefixes, and <a
 href="ch10-vocabulary-of-the-45gs02.html#the-quad-instructions">The
-Quad Instructions</a> lists what can follow them.</p>
+Quad Instructions</a> gives what each quad instruction does.</p>
+<p>The <code>$EA</code> prefix affects only the eight
+<code>(bp),Z</code> opcodes:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Opcode</th>
+<th>Without a prefix</th>
+<th>After <code>$EA</code></th>
+<th>After <code>$42 $42 $EA</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>$12</code></td>
+<td>ORA (bp),Z</td>
+<td>ORA [bp],Z</td>
+<td>ORQ [bp]</td>
+</tr>
+<tr class="even">
+<td><code>$32</code></td>
+<td>AND (bp),Z</td>
+<td>AND [bp],Z</td>
+<td>ANDQ [bp]</td>
+</tr>
+<tr class="odd">
+<td><code>$52</code></td>
+<td>EOR (bp),Z</td>
+<td>EOR [bp],Z</td>
+<td>EORQ [bp]</td>
+</tr>
+<tr class="even">
+<td><code>$72</code></td>
+<td>ADC (bp),Z</td>
+<td>ADC [bp],Z</td>
+<td>ADCQ [bp]</td>
+</tr>
+<tr class="odd">
+<td><code>$92</code></td>
+<td>STA (bp),Z</td>
+<td>STA [bp],Z</td>
+<td>STQ [bp]</td>
+</tr>
+<tr class="even">
+<td><code>$B2</code></td>
+<td>LDA (bp),Z</td>
+<td>LDA [bp],Z</td>
+<td>LDQ [bp],Z</td>
+</tr>
+<tr class="odd">
+<td><code>$D2</code></td>
+<td>CMP (bp),Z</td>
+<td>CMP [bp],Z</td>
+<td>CMPQ [bp]</td>
+</tr>
+<tr class="even">
+<td><code>$F2</code></td>
+<td>SBC (bp),Z</td>
+<td>SBC [bp],Z</td>
+<td>SBCQ [bp]</td>
+</tr>
+</tbody>
+</table>
+<p>LDQ is the only indirect quad instruction that adds Z to the
+pointer. Because Z is part of Q, the others ignore it, so cc65 writes
+their modes <code>(bp)</code> and <code>[bp]</code> without
+<code>,Z</code>.</p>
+<p>After <code>$42 $42</code>, these opcodes are quad instructions. The
+row and column give the opcode that follows the prefix, as in the map
+above: <code>LDQ abs</code> is in row A, column D, so it is
+<code>$42 $42 $AD</code>. Only the columns that have a quad instruction
+are shown, and a mnemonic with no mode, such as <code>ASLQ</code>,
+works on Q itself.</p>
+<table>
+<thead>
+<tr class="header">
+<th></th>
+<th>x2</th>
+<th>x3</th>
+<th>x4</th>
+<th>x5</th>
+<th>x6</th>
+<th>xA</th>
+<th>xC</th>
+<th>xD</th>
+<th>xE</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0x</td>
+<td></td>
+<td></td>
+<td></td>
+<td>ORQ bp</td>
+<td>ASLQ bp</td>
+<td>ASLQ</td>
+<td></td>
+<td>ORQ abs</td>
+<td>ASLQ abs</td>
+</tr>
+<tr class="even">
+<td>1x</td>
+<td>ORQ (bp)</td>
+<td></td>
+<td></td>
+<td></td>
+<td>ASLQ bp,X</td>
+<td>INQ</td>
+<td></td>
+<td></td>
+<td>ASLQ abs,X</td>
+</tr>
+<tr class="odd">
+<td>2x</td>
+<td></td>
+<td></td>
+<td>BITQ bp</td>
+<td>ANDQ bp</td>
+<td>ROLQ bp</td>
+<td>ROLQ</td>
+<td>BITQ abs</td>
+<td>ANDQ abs</td>
+<td>ROLQ abs</td>
+</tr>
+<tr class="even">
+<td>3x</td>
+<td>ANDQ (bp)</td>
+<td></td>
+<td></td>
+<td></td>
+<td>ROLQ bp,X</td>
+<td>DEQ</td>
+<td></td>
+<td></td>
+<td>ROLQ abs,X</td>
+</tr>
+<tr class="odd">
+<td>4x</td>
+<td></td>
+<td>ASRQ</td>
+<td>ASRQ bp</td>
+<td>EORQ bp</td>
+<td>LSRQ bp</td>
+<td>LSRQ</td>
+<td></td>
+<td>EORQ abs</td>
+<td>LSRQ abs</td>
+</tr>
+<tr class="even">
+<td>5x</td>
+<td>EORQ (bp)</td>
+<td></td>
+<td>ASRQ bp,X</td>
+<td></td>
+<td>LSRQ bp,X</td>
+<td></td>
+<td></td>
+<td></td>
+<td>LSRQ abs,X</td>
+</tr>
+<tr class="odd">
+<td>6x</td>
+<td></td>
+<td></td>
+<td></td>
+<td>ADCQ bp</td>
+<td>RORQ bp</td>
+<td>RORQ</td>
+<td></td>
+<td>ADCQ abs</td>
+<td>RORQ abs</td>
+</tr>
+<tr class="even">
+<td>7x</td>
+<td>ADCQ (bp)</td>
+<td></td>
+<td></td>
+<td></td>
+<td>RORQ bp,X</td>
+<td></td>
+<td></td>
+<td></td>
+<td>RORQ abs,X</td>
+</tr>
+<tr class="odd">
+<td>8x</td>
+<td></td>
+<td></td>
+<td></td>
+<td>STQ bp</td>
+<td></td>
+<td></td>
+<td></td>
+<td>STQ abs</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>9x</td>
+<td>STQ (bp)</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>Ax</td>
+<td></td>
+<td></td>
+<td></td>
+<td>LDQ bp</td>
+<td></td>
+<td></td>
+<td></td>
+<td>LDQ abs</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Bx</td>
+<td>LDQ (bp),Z</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>Cx</td>
+<td></td>
+<td></td>
+<td></td>
+<td>CMPQ bp</td>
+<td>DEQ bp</td>
+<td></td>
+<td></td>
+<td>CMPQ abs</td>
+<td>DEQ abs</td>
+</tr>
+<tr class="even">
+<td>Dx</td>
+<td>CMPQ (bp)</td>
+<td></td>
+<td></td>
+<td></td>
+<td>DEQ bp,X</td>
+<td></td>
+<td></td>
+<td></td>
+<td>DEQ abs,X</td>
+</tr>
+<tr class="odd">
+<td>Ex</td>
+<td></td>
+<td></td>
+<td></td>
+<td>SBCQ bp</td>
+<td>INQ bp</td>
+<td></td>
+<td></td>
+<td>SBCQ abs</td>
+<td>INQ abs</td>
+</tr>
+<tr class="even">
+<td>Fx</td>
+<td>SBCQ (bp)</td>
+<td></td>
+<td></td>
+<td></td>
+<td>INQ bp,X</td>
+<td></td>
+<td></td>
+<td></td>
+<td>INQ abs,X</td>
+</tr>
+</tbody>
+</table>
+<p>The map shows the forms the MEGA65 Book and the cc65 assembler
+list. Leave other opcodes out after <code>$42 $42</code>, because what
+the CPU does with them is not documented. <code>$42 $42 $42</code> in
+particular is not a 32-bit negate, as Chapter 10 explains under <a
+href="ch10-vocabulary-of-the-45gs02.html#the-quad-instructions">The
+Quad Instructions</a>.</p>
 <h2 id="appendix-e-key-registers">Appendix E: Key Registers</h2>
 <p>This is a quick reference to the registers used in this book. The
 MEGA65 Book's register appendices document every register and bit. Most
