@@ -31,7 +31,7 @@ Storage</title>
 <h1
 id="programming-the-mega65--chapter-14-the-sd-card-and-mass-storage">Programming
 the MEGA65 — Chapter 14: The SD Card and Mass Storage</h1>
-<p>Oct 4, 2026 · Updated Dec 12, 2026 · @Craig Taylor</p>
+<p>Oct 4, 2026 · Updated Dec 13, 2026 · @Craig Taylor</p>
 <p class="downloads">Disk image: <a href="code/ch14/ch14.d81">ch14.d81</a> holds this chapter's 2 complete programs. Each can also be downloaded from the links above its listing, and every listing has a Copy button.</p>
 <h2 id="introduction">Introduction</h2>
 <p>In West's book this chapter covered the C64's cassette tape. The
@@ -573,11 +573,22 @@ partition they belong to (<a href="https://github.com/MEGA65/mega65-core">mega65
 </table>
 <p>To read a sector, set bit 7 of <code>$D689</code>, write the sector
 number, write <code>$02</code> to <code>$D680</code>, wait for the two
-busy bits to clear, and take the data from the buffer. Clear bit 7 of
-<code>$D689</code> afterwards: it is clear while BASIC runs, and the
-ROM's DOS does not set it for itself. This program reads sector 0 and
-prints the partition table described at the start of the chapter:</p>
-<pre data-download="code/ch14/reading-sectors-of-the-card.bas code/ch14/reading-sectors-of-the-card.prg"><code>10 POKE $D689, PEEK($D689) OR $80   : REM SHOW THE CARD'S BUFFER
+busy bits to clear, and take the data from the buffer. Do not count
+on bit 7 having a particular value before you set it. The Hypervisor
+sets it when the machine starts and again before it reads a directory
+of the card, and the ROM's DOS clears it before each sector it reads
+or writes on a disk or disk image (<a
+href="https://github.com/MEGA65/mega65-core">mega65-core</a>,
+<code>src/hyppo/main.asm</code> and <code>dos.asm</code>; ROM
+<code>dos.src</code>). So after a reset it is set until the first disk
+access, then clear: a MEGA65 with no disk mounted read
+<code>$80</code> in <code>$D689</code>, and in Xemu a
+<code>DIR</code> of a disk image cleared the bit (December 2026).
+Neither relies on the value it finds, but other programs may, so save
+the bit and put it back when you have finished. This program reads
+sector 0 and prints the partition table described at the start of the
+chapter:</p>
+<pre data-download="code/ch14/reading-sectors-of-the-card.bas code/ch14/reading-sectors-of-the-card.prg"><code>10 F = PEEK($D689) AND $80 : POKE $D689, PEEK($D689) OR $80 : REM SHOW THE CARD'S BUFFER
 20 POKE $D681, 0, 0, 0, 0           : REM SECTOR 0
 30 POKE $D680, 2                    : REM READ IT
 40 DO WHILE PEEK($D680) AND 3 : LOOP
@@ -588,7 +599,7 @@ prints the partition table described at the start of the chapter:</p>
 90 N = PEEK(E + 12) + 256 * PEEK(E + 13) + 65536 * PEEK(E + 14) + 16777216 * PEEK(E + 15)
 100 PRINT &quot;PARTITION&quot;; P + 1; &quot;TYPE $&quot;; RIGHT$(HEX$(T), 2); &quot; FROM SECTOR&quot;; S; &quot;FOR&quot;; N
 110 NEXT
-120 POKE $D689, PEEK($D689) AND $7F  : REM GIVE THE BUFFER BACK</code></pre>
+120 POKE $D689, (PEEK($D689) AND $7F) OR F : REM PUT BIT 7 BACK</code></pre>
 <p>In Xemu it prints a FAT32 partition, type <code>$0C</code>, from
 sector 2048, and a system partition, type <code>$41</code>, after it.
 Writing is deliberately harder. The controller ignores command

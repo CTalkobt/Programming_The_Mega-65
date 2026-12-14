@@ -31,7 +31,7 @@ Drive</title>
 <h1
 id="programming-the-mega65--chapter-15-using-the-disk-drive">Programming
 the MEGA65 — Chapter 15: Using the Disk Drive</h1>
-<p>Oct 4, 2026 · Updated Dec 12, 2026 · @Craig Taylor</p>
+<p>Oct 4, 2026 · Updated Dec 13, 2026 · @Craig Taylor</p>
 <p class="downloads">Disk image: <a href="code/ch15/ch15.d81">ch15.d81</a> holds this chapter's 11 complete programs. Each can also be downloaded from the links above its listing, and every listing has a Copy button.</p>
 <h2 id="introduction">Introduction</h2>
 <p>Most of this chapter applies equally to a disk image on the SD card,
@@ -899,12 +899,23 @@ write</td>
 milliseconds</td>
 </tr>
 <tr class="even">
+<td><code>$D689</code></td>
+<td>Bit 7 chooses the buffer the CPU sees: clear for the floppy
+controller's, set for the SD card's. Bit 5 swaps drives 0 and 1. Bit 1
+(read only) is set when a sector has been read into the buffer and the
+CPU has not yet read it, EQ and DRQ together. Change a bit with
+<code>PEEK</code> and <code>AND</code> or <code>OR</code>, as the
+listing below does, so that the others keep their values. The
+Hypervisor sets bit 7 when the machine starts, and the ROM's DOS clears
+it before each disk access, so do not assume either value</td>
+</tr>
+<tr class="odd">
 <td><code>$D696</code> bit 7</td>
 <td>Auto-tune: while it is set, a read or write finds the right track
 from the sector headers and steps the head there itself. It is set at
 reset</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>$FFD6C00-$FFD6DFF</code></td>
 <td>The 512-byte sector buffer, while bit 7 of <code>$D689</code> is
 clear (Chapter 14); it can also be mapped at <code>$DE00</code>
@@ -1004,13 +1015,42 @@ the image, without an error (<a href="https://github.com/MEGA65/mega65-core">meg
 can then return the wrong data, and on the MEGA65 a write can overwrite
 the wrong sector or the start of the disk. Check the track and sector
 before writing.</p>
+<h3 id="auto-tune">Auto-tune</h3>
+<p>The F011 does not know where the drive's head is. It counts the step
+commands it has sent, and if the drive misses a step or takes an extra
+one, the controller's idea of the track no longer matches the head.
+Early MEGA65 cores had a fault that made the drive mis-step now and
+then, and a read on the wrong track fails with RNF while a write lands
+on the wrong track. Auto-tune was added to work around it.</p>
+<p>Every sector on a disk starts with a header that records its track,
+side and sector. While auto-tune is on, the controller reads these
+headers as they pass under the head and compares their track with the
+track in <code>$D084</code>. If the head is too far in or out, it
+steps the head toward the right track, one step for each header that
+disagrees, until they match, and then carries out the read or write.
+At ten sectors a track and 300 revolutions a minute a header passes
+about every 18 milliseconds, slow enough for the drive to step safely
+(<a href="https://github.com/MEGA65/mega65-core">mega65-core</a>,
+<code>mfm_decoder.vhdl</code> and <code>sdcardio.vhdl</code>).</p>
+<p>Auto-tune acts only during sector reads and writes. It does nothing
+while a track is being formatted, which has no valid headers yet, and
+it pauses for about half a second after each write. It also does
+nothing for a disk image, which has no head and no headers.</p>
+<p>The fault has since been fixed, and the core's source calls
+auto-tune "effectively defunct". It is still on by default (MEGA65
+Book, 45IO27 appendix): the core sets it at reset, so unless a program clears bit 7 of
+<code>$D696</code> it runs on every real disk, and a read or write
+reaches the right track even if the program has lost count of where
+the head is. A program that steps the head itself, or formats a disk,
+should clear the bit, step to track 0 (until TK0 is set) and count its
+steps from there.</p>
 <h3 id="reading-a-sector">Reading a sector</h3>
 <p>To read a sector, show the floppy buffer by clearing bit 7 of
 <code>$D689</code>, select the drive and side and turn the motor on
 with <code>$D080</code>, give the spin-up command and wait, set the
 track, sector and side, give the read command, and wait for BUSY to
 clear. RNF or CRC then means the read failed; otherwise the sector is in
-the buffer. With auto-tune on, the controller finds the track itself;
+the buffer. With <a href="#auto-tune">auto-tune</a> on, the controller finds the track itself;
 without it, step the head with <code>$10</code> and <code>$18</code>,
 waiting for BUSY after each step, and use TK0 to find track 0. This
 program prints the name of the disk in drive 0, from its header:</p>

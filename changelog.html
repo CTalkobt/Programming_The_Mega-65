@@ -14,6 +14,9 @@ href="https://github.com/CTalkobt/Programming_The_Mega-65/commits/main">Git
 repository</a>.</p>
 <h2 id="2026-12-13">December 13, 2026</h2>
 <ul>
+<li>Chapter 14: corrected the note on <code>$D689</code> bit 7, which said the bit is clear while BASIC runs. The Hypervisor sets it at startup and the ROM's DOS clears it before each disk access, so the program for reading sectors of the card now saves the bit and puts it back.</li>
+<li>Chapter 15, Appendix E: <code>$D689</code> added to the floppy controller's register table and to the key registers: the buffer select, the drive swap and the sector-ready flag.</li>
+<li>Chapter 15: new subsection, Auto-tune: why the floppy controller can lose track of the head, how auto-tune steps it back using the sector headers, when it acts, and why a program that steps the head or formats should turn it off.</li>
 <li>Appendix D: new section, Prefixed Opcodes: the eight opcodes the <code>$EA</code> flat prefix changes, and a map of the quad instructions that follow <code>$42 $42</code>.</li>
 </ul>
 <h2 id="2026-12-12">December 12, 2026</h2>

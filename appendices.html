@@ -2538,78 +2538,86 @@ it</td>
 <td><a href="ch08-ml-methods-specific-to-the-mega65.html">8</a>, <a href="ch11-mega65-rom-guide.html">11</a></td>
 </tr>
 <tr class="even">
+<td><code>$D689</code></td>
+<td>BUFFSEL, FDCSWAP</td>
+<td>Bit 7: SD card buffer (set) or floppy buffer (clear) at
+<code>$FFD6C00</code> and <code>$DE00</code>; bit 5: swap drives 0 and
+1; bit 1: sector read, not yet taken (read only)</td>
+<td><a href="ch14-sd-card-and-mass-storage.html">14</a>, <a href="ch15-using-the-disk-drive.html">15</a>, <a href="ch17-major-peripherals.html">17</a></td>
+</tr>
+<tr class="odd">
 <td><code>$D6C8-$D6CB</code>, <code>$D6CF</code></td>
 <td>BOOTADDR, RECONFTRIG</td>
 <td>Reconfigure the FPGA from a bitstream in flash memory</td>
 <td><a href="ch11-mega65-rom-guide.html">11</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>$D6E0</code> onward</td>
 <td>Ethernet</td>
 <td>Ethernet controller</td>
 <td><a href="ch17-major-peripherals.html">17</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>$D6F4</code>, <code>$D6F5</code></td>
 <td>MIXREGSEL, MIXREGDATA</td>
 <td>Audio mixer coefficients</td>
 <td><a href="ch13-sound.html">13</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>$D700-$D707</code></td>
 <td>DMAgic</td>
 <td>DMA list address and triggers</td>
 <td><a href="ch05-mega65-architecture.html">5</a>, <a href="ch08-ml-methods-specific-to-the-mega65.html">8</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>$D70F</code></td>
 <td>DIVBUSY, MULBUSY</td>
 <td>Math accelerator status</td>
 <td><a href="ch05-mega65-architecture.html">5</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>$D711</code></td>
 <td>AUDEN, NOMIX</td>
 <td>Audio DMA control</td>
 <td><a href="ch13-sound.html">13</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>$D720-$D75F</code></td>
 <td>Audio DMA</td>
 <td>Four channels of 16 registers</td>
 <td><a href="ch13-sound.html">13</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>$D768-$D77F</code></td>
 <td>Math accelerator</td>
 <td>DIVOUT, MULTINA, MULTINB, MULTOUT</td>
 <td><a href="ch05-mega65-architecture.html">5</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>$D7EF</code></td>
 <td>HWRNG</td>
 <td>Hardware random number; reading it starts the next</td>
 <td><a href="ch03-basic65-reference-guide.html">3</a>, <a href="ch04-effective-programming-in-basic65.html">4</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>$D7FE</code> bit 7</td>
 <td>NOTRDY</td>
 <td>Set while the next random number is not ready</td>
 <td><a href="ch03-basic65-reference-guide.html">3</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>$DC00</code>, <code>$DC01</code></td>
 <td>CIA 1 ports</td>
 <td>Joysticks and keyboard</td>
 <td><a href="ch16-control-ports.html">16</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>$DD00</code></td>
 <td>CIA 2 port A</td>
 <td>IEC bus lines and VIC-II bank</td>
 <td><a href="ch05-mega65-architecture.html">5</a>, <a href="ch08-ml-methods-specific-to-the-mega65.html">8</a>, <a href="ch12-graphics.html">12</a>, <a href="ch17-major-peripherals.html">17</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>$FFD7110</code></td>
 <td>RTC</td>
 <td>Real-time clock</td>
