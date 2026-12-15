@@ -28,7 +28,7 @@
 <nav class="chapnav"><span><a href="ch17-major-peripherals.html">&larr; Previous</a></span><a href="index.html">Contents</a><span></span></nav>
 <h1 id="programming-the-mega65--appendices">Programming the MEGA65 —
 Appendices</h1>
-<p>Oct 4, 2026 · Updated Dec 13, 2026 · @Craig Taylor</p>
+<p>Oct 4, 2026 · Updated Dec 15, 2026 · @Craig Taylor</p>
 <ul>
 <li><a href="#appendix-a-screen-codes-and-colours">Appendix A: Screen Codes and Colours</a></li>
 <li><a href="#appendix-b-petscii-codes">Appendix B: PETSCII Codes</a></li>
@@ -2249,6 +2249,3103 @@ the CPU does with them is not documented. <code>$42 $42 $42</code> in
 particular is not a 32-bit negate, as Chapter 10 explains under <a
 href="ch10-vocabulary-of-the-45gs02.html#the-quad-instructions">The
 Quad Instructions</a>.</p>
+<h3 id="instruction-timing">Instruction Timing</h3>
+<p>The table below gives every opcode's time at each CPU speed, with
+the flat and quad forms and, for branches, the times taken and not
+taken. The figures come from running the MEGA65's own CPU source,
+<code>gs4510.vhdl</code> from mega65-core commit <code>3c0c27feb</code>,
+in the GHDL simulator, which follows the hardware clock by clock (<a
+href="https://github.com/CTalkobt/mmemu/tree/master/tests/45gs02/ghdl">mmsim,
+tests/45gs02/ghdl</a>). Each instruction ran once, with its code and
+data in chip RAM.</p>
+<p>Each column counts cycles of its own speed's clock, so the numbers
+cannot be compared across columns. A cycle at 40.5 MHz lasts about 25
+nanoseconds, at 3.5 MHz about 0.29 microseconds, and at 1 MHz about one
+microsecond. An instruction often takes fewer cycles at 3.5 or 1 MHz
+than at 40.5 MHz, but it always takes longer:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Instruction</th>
+<th>40.5 MHz</th>
+<th>3.5 MHz</th>
+<th>1 MHz</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>LDA bp</code></td>
+<td>4 cycles, 0.10 µs</td>
+<td>3 cycles, 0.86 µs</td>
+<td>3 cycles, 3.05 µs</td>
+</tr>
+<tr class="even">
+<td><code>INC abs</code></td>
+<td>7 cycles, 0.17 µs</td>
+<td>5 cycles, 1.43 µs</td>
+<td>6 cycles, 6.10 µs</td>
+</tr>
+<tr class="odd">
+<td><code>LDQ bp</code></td>
+<td>10 cycles, 0.25 µs</td>
+<td>7 cycles, 2.00 µs</td>
+<td>4 cycles, 4.06 µs</td>
+</tr>
+<tr class="even">
+<td><code>LDA [bp],Z</code></td>
+<td>10 cycles, 0.25 µs</td>
+<td>6 cycles, 1.71 µs</td>
+<td>2 cycles, 2.03 µs</td>
+</tr>
+</tbody>
+</table>
+<p>The reason is that the CPU always runs at 40.5 MHz. At a slower
+speed it runs each instruction at full speed and then waits until a set
+number of slow cycles have passed. That number comes from a table in
+the core, not from the work the instruction does: at 3.5 MHz the table
+gives the 65CE02's cycle count for each byte of the instruction, and at
+1 and 2 MHz the 6502's count for that byte (mega65-core, gs4510.vhdl).
+Prefix bytes are charged one by one.</p>
+<p>At 1 and 2 MHz this gives some strange times, because the 6502's
+count is used even for opcodes the 6502 does not have. On a 6502,
+<code>$42</code> and the <code>(bp),Z</code> opcodes (<code>$12</code>,
+<code>$32</code> and so on) are illegal opcodes that lock the CPU up,
+so the table gives them nothing: <code>LDA (bp),Z</code> takes only 1
+cycle and <code>LDQ bp</code> costs about the same as <code>LDA
+bp</code>. Other opcodes inherit the time of the 6502's undocumented
+instruction with the same number: <code>INZ</code>, <code>DEZ</code>,
+<code>TAB</code> and <code>PHZ</code> take 7 cycles, <code>SEE</code>
+and <code>ASR A</code> 8. An instruction charged nothing can still lose
+a cycle while the CPU catches up, depending on the code around it. The
+table gives what the simulation measured, with the table's charge in
+brackets where the two differ.</p>
+<p>These rules apply on top of the table's figures:</p>
+<ul>
+<li><strong>Taken branches.</strong> At 40.5 MHz a taken 8-bit branch
+costs 2 more cycles, and a taken 16-bit branch, <code>BBR</code> or
+<code>BBS</code> 1 more; <code>BRA</code>'s cost is already in its
+row. At 1 and 2 MHz a taken 8-bit branch costs 1 more, and 1 more again
+if it lands on a different page from the next instruction; a taken
+16-bit branch costs 1 more, except <code>BSR</code>. At 3.5 MHz taking a
+branch costs nothing extra. Below 40.5 MHz the extra cycles depend on
+bit 3 of <code>$D710</code>, which is set at reset.</li>
+<li><strong>Page crossings.</strong> Indexed addressing never costs an
+extra cycle for crossing a page, at any speed.</li>
+<li><strong>Interrupts.</strong> Below 40.5 MHz, <code>BRK</code>, IRQ
+and NMI take 7 more cycles while bit 1 of <code>$D710</code> is set, as
+it is at reset. <code>BRK</code>'s row includes them.</li>
+<li><strong>Not included.</strong> Attic RAM and I/O wait states, and
+badlines, which stop the CPU at 1 and 2 MHz. The extra write that
+read-modify-write instructions make to <code>$D019</code> (<a
+href="ch07-45gs02-machine-language.html#acknowledging-vic-interrupts">Chapter
+7</a>) was not measured.</li>
+</ul>
+<p>The MEGA65 Book's instruction appendix gives one cycle count per
+instruction, with footnotes for the other speeds. It leaves out most
+opcodes from <code>$76</code> on, and its counts disagree with the
+simulation for many of the rest: at 40.5 MHz, for example, it gives
+read-modify-write instructions and pushes one cycle less, takes
+branches at no extra cost, and gives the quad and flat forms one to
+four cycles less.</p>
+<p>The last column shows how each instruction uses the bus at 40.5 MHz,
+one letter per cycle: <code>C</code> reads the instruction itself,
+<code>D</code> reads data (an operand, a pointer or the stack),
+<code>W</code> writes, and <code>.</code> leaves chip RAM idle. Audio
+DMA fetches its samples only on idle cycles (<a
+href="ch13-sound.html#how-it-works">Chapter 13</a>). A fetch needs just
+one, and the next fetch can follow three cycles later.</p>
+<!-- timing-table: generated by code/mktiming.py -->
+<table class="timing">
+<thead>
+<tr class="header">
+<th>Opcode</th>
+<th>Instruction</th>
+<th>40.5 MHz</th>
+<th>3.5 MHz</th>
+<th>1 and 2 MHz</th>
+<th>Bus at 40.5 MHz</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>00</code></td>
+<td><code>BRK</code></td>
+<td>9</td>
+<td>14</td>
+<td>14</td>
+<td><code>CCWWWDDDC</code></td>
+</tr>
+<tr class="even">
+<td><code>01</code></td>
+<td><code>ORA (bp,X)</code></td>
+<td>7</td>
+<td>5</td>
+<td>6</td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>02</code></td>
+<td><code>CLE</code></td>
+<td>3</td>
+<td>2</td>
+<td>1 <span class="charged">(0)</span></td>
+<td><code>CCC</code></td>
+</tr>
+<tr class="even">
+<td><code>03</code></td>
+<td><code>SEE</code></td>
+<td>1</td>
+<td>2</td>
+<td>8</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>04</code></td>
+<td><code>TSB bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>3</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>05</code></td>
+<td><code>ORA bp</code></td>
+<td>4</td>
+<td>3</td>
+<td>3</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>06</code></td>
+<td><code>ASL bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>5</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>07</code></td>
+<td><code>RMB0 bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>5</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>08</code></td>
+<td><code>PHP</code></td>
+<td>3</td>
+<td>3</td>
+<td>3</td>
+<td><code>CWC</code></td>
+</tr>
+<tr class="even">
+<td><code>09</code></td>
+<td><code>ORA imm</code></td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="odd">
+<td><code>0A</code></td>
+<td><code>ASL A</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="even">
+<td><code>0B</code></td>
+<td><code>TSY</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>0C</code></td>
+<td><code>TSB abs</code></td>
+<td>7</td>
+<td>5</td>
+<td>4</td>
+<td><code>CC.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>0D</code></td>
+<td><code>ORA abs</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>0E</code></td>
+<td><code>ASL abs</code></td>
+<td>7</td>
+<td>5</td>
+<td>6</td>
+<td><code>CC.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>0F</code></td>
+<td><code>BBR0 bp,rel</code> taken</td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>CCDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>0F</code></td>
+<td><code>BBR0 bp,rel</code> not taken</td>
+<td>5</td>
+<td>4</td>
+<td>6</td>
+<td><code>CCDCC</code></td>
+</tr>
+<tr class="even">
+<td><code>10</code></td>
+<td><code>BPL rel</code> taken</td>
+<td>4</td>
+<td>2</td>
+<td>3</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>10</code></td>
+<td><code>BPL rel</code> not taken</td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="even">
+<td><code>10</code></td>
+<td><code>BPL rel</code> taken, page cross</td>
+<td>4</td>
+<td>2</td>
+<td>4</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>11</code></td>
+<td><code>ORA (bp),Y</code></td>
+<td>7</td>
+<td>5</td>
+<td>5</td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>12</code></td>
+<td><code>ORA (bp),Z</code></td>
+<td>7</td>
+<td>5</td>
+<td>1 <span class="charged">(0)</span></td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>13</code></td>
+<td><code>BPL rel16</code> taken</td>
+<td>5</td>
+<td>3</td>
+<td>9</td>
+<td><code>CCCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>13</code></td>
+<td><code>BPL rel16</code> not taken</td>
+<td>4</td>
+<td>3</td>
+<td>8</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>14</code></td>
+<td><code>TRB bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>4</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>15</code></td>
+<td><code>ORA bp,X</code></td>
+<td>4</td>
+<td>3</td>
+<td>4</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>16</code></td>
+<td><code>ASL bp,X</code></td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>17</code></td>
+<td><code>RMB1 bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>18</code></td>
+<td><code>CLC</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="even">
+<td><code>19</code></td>
+<td><code>ORA abs,Y</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>1A</code></td>
+<td><code>INC A</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="even">
+<td><code>1B</code></td>
+<td><code>INZ</code></td>
+<td>1</td>
+<td>1</td>
+<td>7</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>1C</code></td>
+<td><code>TRB abs</code></td>
+<td>7</td>
+<td>5</td>
+<td>4</td>
+<td><code>CC.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>1D</code></td>
+<td><code>ORA abs,X</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>1E</code></td>
+<td><code>ASL abs,X</code></td>
+<td>7</td>
+<td>5</td>
+<td>7</td>
+<td><code>CC.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>1F</code></td>
+<td><code>BBR1 bp,rel</code> taken</td>
+<td>6</td>
+<td>4</td>
+<td>7</td>
+<td><code>CCDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>1F</code></td>
+<td><code>BBR1 bp,rel</code> not taken</td>
+<td>5</td>
+<td>4</td>
+<td>7</td>
+<td><code>CCDCC</code></td>
+</tr>
+<tr class="even">
+<td><code>20</code></td>
+<td><code>JSR abs</code></td>
+<td>5</td>
+<td>5</td>
+<td>6</td>
+<td><code>CCWWD</code></td>
+</tr>
+<tr class="odd">
+<td><code>21</code></td>
+<td><code>AND (bp,X)</code></td>
+<td>7</td>
+<td>5</td>
+<td>6</td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>22</code></td>
+<td><code>JSR (abs)</code></td>
+<td>8</td>
+<td>7</td>
+<td>1 <span class="charged">(0)</span></td>
+<td><code>CCCDDWWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>23</code></td>
+<td><code>JSR (abs,X)</code></td>
+<td>8</td>
+<td>7</td>
+<td>8</td>
+<td><code>CCCDDWWC</code></td>
+</tr>
+<tr class="even">
+<td><code>24</code></td>
+<td><code>BIT bp</code></td>
+<td>4</td>
+<td>3</td>
+<td>3</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>25</code></td>
+<td><code>AND bp</code></td>
+<td>4</td>
+<td>3</td>
+<td>3</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>26</code></td>
+<td><code>ROL bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>5</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>27</code></td>
+<td><code>RMB2 bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>5</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>28</code></td>
+<td><code>PLP</code></td>
+<td>4</td>
+<td>3</td>
+<td>4</td>
+<td><code>CDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>29</code></td>
+<td><code>AND imm</code></td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="even">
+<td><code>2A</code></td>
+<td><code>ROL A</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>2B</code></td>
+<td><code>TYS</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="even">
+<td><code>2C</code></td>
+<td><code>BIT abs</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>2D</code></td>
+<td><code>AND abs</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>2E</code></td>
+<td><code>ROL abs</code></td>
+<td>7</td>
+<td>5</td>
+<td>6</td>
+<td><code>CC.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>2F</code></td>
+<td><code>BBR2 bp,rel</code> taken</td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>CCDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>2F</code></td>
+<td><code>BBR2 bp,rel</code> not taken</td>
+<td>5</td>
+<td>4</td>
+<td>6</td>
+<td><code>CCDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>30</code></td>
+<td><code>BMI rel</code> taken</td>
+<td>4</td>
+<td>2</td>
+<td>3</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>30</code></td>
+<td><code>BMI rel</code> not taken</td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="odd">
+<td><code>30</code></td>
+<td><code>BMI rel</code> taken, page cross</td>
+<td>4</td>
+<td>2</td>
+<td>4</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>31</code></td>
+<td><code>AND (bp),Y</code></td>
+<td>7</td>
+<td>5</td>
+<td>5</td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>32</code></td>
+<td><code>AND (bp),Z</code></td>
+<td>7</td>
+<td>5</td>
+<td>1 <span class="charged">(0)</span></td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>33</code></td>
+<td><code>BMI rel16</code> taken</td>
+<td>5</td>
+<td>3</td>
+<td>9</td>
+<td><code>CCCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>33</code></td>
+<td><code>BMI rel16</code> not taken</td>
+<td>4</td>
+<td>3</td>
+<td>8</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>34</code></td>
+<td><code>BIT bp,X</code></td>
+<td>4</td>
+<td>3</td>
+<td>4</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>35</code></td>
+<td><code>AND bp,X</code></td>
+<td>4</td>
+<td>3</td>
+<td>4</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>36</code></td>
+<td><code>ROL bp,X</code></td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>37</code></td>
+<td><code>RMB3 bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>38</code></td>
+<td><code>SEC</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>39</code></td>
+<td><code>AND abs,Y</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>3A</code></td>
+<td><code>DEC A</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>3B</code></td>
+<td><code>DEZ</code></td>
+<td>1</td>
+<td>1</td>
+<td>7</td>
+<td><code>C</code></td>
+</tr>
+<tr class="even">
+<td><code>3C</code></td>
+<td><code>BIT abs,X</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>3D</code></td>
+<td><code>AND abs,X</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>3E</code></td>
+<td><code>ROL abs,X</code></td>
+<td>7</td>
+<td>5</td>
+<td>7</td>
+<td><code>CC.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>3F</code></td>
+<td><code>BBR3 bp,rel</code> taken</td>
+<td>6</td>
+<td>4</td>
+<td>7</td>
+<td><code>CCDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>3F</code></td>
+<td><code>BBR3 bp,rel</code> not taken</td>
+<td>5</td>
+<td>4</td>
+<td>7</td>
+<td><code>CCDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>40</code></td>
+<td><code>RTI</code></td>
+<td>6</td>
+<td>5</td>
+<td>6</td>
+<td><code>CDDDCC</code></td>
+</tr>
+<tr class="even">
+<td><code>41</code></td>
+<td><code>EOR (bp,X)</code></td>
+<td>7</td>
+<td>5</td>
+<td>6</td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42</code></td>
+<td><code>NEG</code></td>
+<td>1</td>
+<td>2</td>
+<td>0</td>
+<td><code>C</code></td>
+</tr>
+<tr class="even">
+<td><code>43</code></td>
+<td><code>ASR A</code></td>
+<td>1</td>
+<td>2</td>
+<td>8</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>44</code></td>
+<td><code>ASR bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>3</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>45</code></td>
+<td><code>EOR bp</code></td>
+<td>4</td>
+<td>3</td>
+<td>3</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>46</code></td>
+<td><code>LSR bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>5</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>47</code></td>
+<td><code>RMB4 bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>5</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>48</code></td>
+<td><code>PHA</code></td>
+<td>3</td>
+<td>3</td>
+<td>3</td>
+<td><code>CWC</code></td>
+</tr>
+<tr class="even">
+<td><code>49</code></td>
+<td><code>EOR imm</code></td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="odd">
+<td><code>4A</code></td>
+<td><code>LSR A</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="even">
+<td><code>4B</code></td>
+<td><code>TAZ</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>4C</code></td>
+<td><code>JMP abs</code></td>
+<td>5</td>
+<td>3</td>
+<td>3</td>
+<td><code>CCCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>4D</code></td>
+<td><code>EOR abs</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>4E</code></td>
+<td><code>LSR abs</code></td>
+<td>7</td>
+<td>5</td>
+<td>6</td>
+<td><code>CC.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>4F</code></td>
+<td><code>BBR4 bp,rel</code> taken</td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>CCDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>4F</code></td>
+<td><code>BBR4 bp,rel</code> not taken</td>
+<td>5</td>
+<td>4</td>
+<td>6</td>
+<td><code>CCDCC</code></td>
+</tr>
+<tr class="even">
+<td><code>50</code></td>
+<td><code>BVC rel</code> taken</td>
+<td>4</td>
+<td>2</td>
+<td>3</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>50</code></td>
+<td><code>BVC rel</code> not taken</td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="even">
+<td><code>50</code></td>
+<td><code>BVC rel</code> taken, page cross</td>
+<td>4</td>
+<td>2</td>
+<td>4</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>51</code></td>
+<td><code>EOR (bp),Y</code></td>
+<td>7</td>
+<td>5</td>
+<td>5</td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>52</code></td>
+<td><code>EOR (bp),Z</code></td>
+<td>7</td>
+<td>5</td>
+<td>1 <span class="charged">(0)</span></td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>53</code></td>
+<td><code>BVC rel16</code> taken</td>
+<td>5</td>
+<td>3</td>
+<td>9</td>
+<td><code>CCCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>53</code></td>
+<td><code>BVC rel16</code> not taken</td>
+<td>4</td>
+<td>3</td>
+<td>8</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>54</code></td>
+<td><code>ASR bp,X</code></td>
+<td>6</td>
+<td>4</td>
+<td>4</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>55</code></td>
+<td><code>EOR bp,X</code></td>
+<td>4</td>
+<td>3</td>
+<td>4</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>56</code></td>
+<td><code>LSR bp,X</code></td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>57</code></td>
+<td><code>RMB5 bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>58</code></td>
+<td><code>CLI</code></td>
+<td>3</td>
+<td>1</td>
+<td>2</td>
+<td><code>CCC</code></td>
+</tr>
+<tr class="even">
+<td><code>59</code></td>
+<td><code>EOR abs,Y</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>5A</code></td>
+<td><code>PHY</code></td>
+<td>3</td>
+<td>3</td>
+<td>2</td>
+<td><code>CWC</code></td>
+</tr>
+<tr class="even">
+<td><code>5B</code></td>
+<td><code>TAB</code></td>
+<td>1</td>
+<td>3</td>
+<td>7</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>5C</code></td>
+<td><code>MAP</code></td>
+<td>3</td>
+<td>4</td>
+<td>4</td>
+<td><code>CCC</code></td>
+</tr>
+<tr class="even">
+<td><code>5D</code></td>
+<td><code>EOR abs,X</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>5E</code></td>
+<td><code>LSR abs,X</code></td>
+<td>7</td>
+<td>5</td>
+<td>7</td>
+<td><code>CC.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>5F</code></td>
+<td><code>BBR5 bp,rel</code> taken</td>
+<td>6</td>
+<td>4</td>
+<td>7</td>
+<td><code>CCDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>5F</code></td>
+<td><code>BBR5 bp,rel</code> not taken</td>
+<td>5</td>
+<td>4</td>
+<td>7</td>
+<td><code>CCDCC</code></td>
+</tr>
+<tr class="even">
+<td><code>60</code></td>
+<td><code>RTS</code></td>
+<td>5</td>
+<td>4</td>
+<td>6</td>
+<td><code>CDDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>61</code></td>
+<td><code>ADC (bp,X)</code></td>
+<td>7</td>
+<td>5</td>
+<td>6</td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>62</code></td>
+<td><code>RTN imm</code></td>
+<td>5</td>
+<td>7</td>
+<td>0</td>
+<td><code>CDDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>63</code></td>
+<td><code>BSR rel16</code></td>
+<td>5</td>
+<td>5</td>
+<td>8</td>
+<td><code>CCWWD</code></td>
+</tr>
+<tr class="even">
+<td><code>64</code></td>
+<td><code>STZ bp</code></td>
+<td>3</td>
+<td>3</td>
+<td>3</td>
+<td><code>CCW</code></td>
+</tr>
+<tr class="odd">
+<td><code>65</code></td>
+<td><code>ADC bp</code></td>
+<td>4</td>
+<td>3</td>
+<td>3</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>66</code></td>
+<td><code>ROR bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>5</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>67</code></td>
+<td><code>RMB6 bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>5</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>68</code></td>
+<td><code>PLA</code></td>
+<td>4</td>
+<td>3</td>
+<td>4</td>
+<td><code>CDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>69</code></td>
+<td><code>ADC imm</code></td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="even">
+<td><code>6A</code></td>
+<td><code>ROR A</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>6B</code></td>
+<td><code>TZA</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="even">
+<td><code>6C</code></td>
+<td><code>JMP (abs)</code></td>
+<td>7</td>
+<td>5</td>
+<td>5</td>
+<td><code>CCCDDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>6D</code></td>
+<td><code>ADC abs</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>6E</code></td>
+<td><code>ROR abs</code></td>
+<td>7</td>
+<td>5</td>
+<td>6</td>
+<td><code>CC.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>6F</code></td>
+<td><code>BBR6 bp,rel</code> taken</td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>CCDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>6F</code></td>
+<td><code>BBR6 bp,rel</code> not taken</td>
+<td>5</td>
+<td>4</td>
+<td>6</td>
+<td><code>CCDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>70</code></td>
+<td><code>BVS rel</code> taken</td>
+<td>4</td>
+<td>2</td>
+<td>3</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>70</code></td>
+<td><code>BVS rel</code> not taken</td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="odd">
+<td><code>70</code></td>
+<td><code>BVS rel</code> taken, page cross</td>
+<td>4</td>
+<td>2</td>
+<td>4</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>71</code></td>
+<td><code>ADC (bp),Y</code></td>
+<td>7</td>
+<td>5</td>
+<td>5</td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>72</code></td>
+<td><code>ADC (bp),Z</code></td>
+<td>7</td>
+<td>5</td>
+<td>1 <span class="charged">(0)</span></td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>73</code></td>
+<td><code>BVS rel16</code> taken</td>
+<td>5</td>
+<td>3</td>
+<td>9</td>
+<td><code>CCCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>73</code></td>
+<td><code>BVS rel16</code> not taken</td>
+<td>4</td>
+<td>3</td>
+<td>8</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>74</code></td>
+<td><code>STZ bp,X</code></td>
+<td>3</td>
+<td>3</td>
+<td>4</td>
+<td><code>CCW</code></td>
+</tr>
+<tr class="odd">
+<td><code>75</code></td>
+<td><code>ADC bp,X</code></td>
+<td>4</td>
+<td>3</td>
+<td>4</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>76</code></td>
+<td><code>ROR bp,X</code></td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>77</code></td>
+<td><code>RMB7 bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>78</code></td>
+<td><code>SEI</code></td>
+<td>1</td>
+<td>2</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>79</code></td>
+<td><code>ADC abs,Y</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>7A</code></td>
+<td><code>PLY</code></td>
+<td>4</td>
+<td>3</td>
+<td>2</td>
+<td><code>CDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>7B</code></td>
+<td><code>TBA</code></td>
+<td>1</td>
+<td>1</td>
+<td>7</td>
+<td><code>C</code></td>
+</tr>
+<tr class="even">
+<td><code>7C</code></td>
+<td><code>JMP (abs,X)</code></td>
+<td>7</td>
+<td>5</td>
+<td>4</td>
+<td><code>CCCDDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>7D</code></td>
+<td><code>ADC abs,X</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>7E</code></td>
+<td><code>ROR abs,X</code></td>
+<td>7</td>
+<td>5</td>
+<td>7</td>
+<td><code>CC.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>7F</code></td>
+<td><code>BBR7 bp,rel</code> taken</td>
+<td>6</td>
+<td>4</td>
+<td>7</td>
+<td><code>CCDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>7F</code></td>
+<td><code>BBR7 bp,rel</code> not taken</td>
+<td>5</td>
+<td>4</td>
+<td>7</td>
+<td><code>CCDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>80</code></td>
+<td><code>BRA rel</code> taken</td>
+<td>4</td>
+<td>2</td>
+<td>3</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>80</code></td>
+<td><code>BRA rel</code> taken, page cross</td>
+<td>4</td>
+<td>2</td>
+<td>4</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>81</code></td>
+<td><code>STA (bp,X)</code></td>
+<td>6</td>
+<td>5</td>
+<td>6</td>
+<td><code>CCDDCW</code></td>
+</tr>
+<tr class="even">
+<td><code>82</code></td>
+<td><code>STA (d,SP),Y</code></td>
+<td>7</td>
+<td>6</td>
+<td>2</td>
+<td><code>CCDDDCW</code></td>
+</tr>
+<tr class="odd">
+<td><code>83</code></td>
+<td><code>BRA rel16</code> taken</td>
+<td>5</td>
+<td>3</td>
+<td>7</td>
+<td><code>CCCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>84</code></td>
+<td><code>STY bp</code></td>
+<td>3</td>
+<td>3</td>
+<td>3</td>
+<td><code>CCW</code></td>
+</tr>
+<tr class="odd">
+<td><code>85</code></td>
+<td><code>STA bp</code></td>
+<td>3</td>
+<td>3</td>
+<td>3</td>
+<td><code>CCW</code></td>
+</tr>
+<tr class="even">
+<td><code>86</code></td>
+<td><code>STX bp</code></td>
+<td>3</td>
+<td>3</td>
+<td>3</td>
+<td><code>CCW</code></td>
+</tr>
+<tr class="odd">
+<td><code>87</code></td>
+<td><code>SMB0 bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>3</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>88</code></td>
+<td><code>DEY</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>89</code></td>
+<td><code>BIT imm</code></td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="even">
+<td><code>8A</code></td>
+<td><code>TXA</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>8B</code></td>
+<td><code>STY abs,X</code></td>
+<td>4</td>
+<td>4</td>
+<td>2</td>
+<td><code>CCCW</code></td>
+</tr>
+<tr class="even">
+<td><code>8C</code></td>
+<td><code>STY abs</code></td>
+<td>4</td>
+<td>4</td>
+<td>4</td>
+<td><code>CCCW</code></td>
+</tr>
+<tr class="odd">
+<td><code>8D</code></td>
+<td><code>STA abs</code></td>
+<td>4</td>
+<td>4</td>
+<td>4</td>
+<td><code>CCCW</code></td>
+</tr>
+<tr class="even">
+<td><code>8E</code></td>
+<td><code>STX abs</code></td>
+<td>4</td>
+<td>4</td>
+<td>4</td>
+<td><code>CCCW</code></td>
+</tr>
+<tr class="odd">
+<td><code>8F</code></td>
+<td><code>BBS0 bp,rel</code> taken</td>
+<td>6</td>
+<td>4</td>
+<td>4</td>
+<td><code>CCDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>8F</code></td>
+<td><code>BBS0 bp,rel</code> not taken</td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CCDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>90</code></td>
+<td><code>BCC rel</code> taken</td>
+<td>4</td>
+<td>2</td>
+<td>3</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>90</code></td>
+<td><code>BCC rel</code> not taken</td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="odd">
+<td><code>90</code></td>
+<td><code>BCC rel</code> taken, page cross</td>
+<td>4</td>
+<td>2</td>
+<td>4</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>91</code></td>
+<td><code>STA (bp),Y</code></td>
+<td>6</td>
+<td>5</td>
+<td>6</td>
+<td><code>CCDDCW</code></td>
+</tr>
+<tr class="odd">
+<td><code>92</code></td>
+<td><code>STA (bp),Z</code></td>
+<td>6</td>
+<td>5</td>
+<td>1 <span class="charged">(0)</span></td>
+<td><code>CCDDCW</code></td>
+</tr>
+<tr class="even">
+<td><code>93</code></td>
+<td><code>BCC rel16</code> taken</td>
+<td>5</td>
+<td>3</td>
+<td>7</td>
+<td><code>CCCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>93</code></td>
+<td><code>BCC rel16</code> not taken</td>
+<td>4</td>
+<td>3</td>
+<td>6</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>94</code></td>
+<td><code>STY bp,X</code></td>
+<td>3</td>
+<td>3</td>
+<td>4</td>
+<td><code>CCW</code></td>
+</tr>
+<tr class="odd">
+<td><code>95</code></td>
+<td><code>STA bp,X</code></td>
+<td>3</td>
+<td>3</td>
+<td>4</td>
+<td><code>CCW</code></td>
+</tr>
+<tr class="even">
+<td><code>96</code></td>
+<td><code>STX bp,Y</code></td>
+<td>3</td>
+<td>3</td>
+<td>4</td>
+<td><code>CCW</code></td>
+</tr>
+<tr class="odd">
+<td><code>97</code></td>
+<td><code>SMB1 bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>4</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>98</code></td>
+<td><code>TYA</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>99</code></td>
+<td><code>STA abs,Y</code></td>
+<td>4</td>
+<td>4</td>
+<td>5</td>
+<td><code>CCCW</code></td>
+</tr>
+<tr class="even">
+<td><code>9A</code></td>
+<td><code>TXS</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>9B</code></td>
+<td><code>STX abs,Y</code></td>
+<td>4</td>
+<td>4</td>
+<td>5</td>
+<td><code>CCCW</code></td>
+</tr>
+<tr class="even">
+<td><code>9C</code></td>
+<td><code>STZ abs</code></td>
+<td>4</td>
+<td>4</td>
+<td>5</td>
+<td><code>CCCW</code></td>
+</tr>
+<tr class="odd">
+<td><code>9D</code></td>
+<td><code>STA abs,X</code></td>
+<td>4</td>
+<td>4</td>
+<td>5</td>
+<td><code>CCCW</code></td>
+</tr>
+<tr class="even">
+<td><code>9E</code></td>
+<td><code>STZ abs,X</code></td>
+<td>4</td>
+<td>4</td>
+<td>5</td>
+<td><code>CCCW</code></td>
+</tr>
+<tr class="odd">
+<td><code>9F</code></td>
+<td><code>BBS1 bp,rel</code> taken</td>
+<td>6</td>
+<td>4</td>
+<td>5</td>
+<td><code>CCDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>9F</code></td>
+<td><code>BBS1 bp,rel</code> not taken</td>
+<td>5</td>
+<td>4</td>
+<td>5</td>
+<td><code>CCDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>A0</code></td>
+<td><code>LDY imm</code></td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="even">
+<td><code>A1</code></td>
+<td><code>LDA (bp,X)</code></td>
+<td>7</td>
+<td>5</td>
+<td>6</td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>A2</code></td>
+<td><code>LDX imm</code></td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="even">
+<td><code>A3</code></td>
+<td><code>LDZ imm</code></td>
+<td>2</td>
+<td>2</td>
+<td>6</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="odd">
+<td><code>A4</code></td>
+<td><code>LDY bp</code></td>
+<td>4</td>
+<td>3</td>
+<td>3</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>A5</code></td>
+<td><code>LDA bp</code></td>
+<td>4</td>
+<td>3</td>
+<td>3</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>A6</code></td>
+<td><code>LDX bp</code></td>
+<td>4</td>
+<td>3</td>
+<td>3</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>A7</code></td>
+<td><code>SMB2 bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>3</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>A8</code></td>
+<td><code>TAY</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="even">
+<td><code>A9</code></td>
+<td><code>LDA imm</code></td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="odd">
+<td><code>AA</code></td>
+<td><code>TAX</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="even">
+<td><code>AB</code></td>
+<td><code>LDZ abs</code></td>
+<td>5</td>
+<td>4</td>
+<td>2</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>AC</code></td>
+<td><code>LDY abs</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>AD</code></td>
+<td><code>LDA abs</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>AE</code></td>
+<td><code>LDX abs</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>AF</code></td>
+<td><code>BBS2 bp,rel</code> taken</td>
+<td>6</td>
+<td>4</td>
+<td>4</td>
+<td><code>CCDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>AF</code></td>
+<td><code>BBS2 bp,rel</code> not taken</td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CCDCC</code></td>
+</tr>
+<tr class="even">
+<td><code>B0</code></td>
+<td><code>BCS rel</code> taken</td>
+<td>4</td>
+<td>2</td>
+<td>3</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>B0</code></td>
+<td><code>BCS rel</code> not taken</td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="even">
+<td><code>B0</code></td>
+<td><code>BCS rel</code> taken, page cross</td>
+<td>4</td>
+<td>2</td>
+<td>4</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>B1</code></td>
+<td><code>LDA (bp),Y</code></td>
+<td>7</td>
+<td>5</td>
+<td>5</td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>B2</code></td>
+<td><code>LDA (bp),Z</code></td>
+<td>7</td>
+<td>5</td>
+<td>1 <span class="charged">(0)</span></td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>B3</code></td>
+<td><code>BCS rel16</code> taken</td>
+<td>5</td>
+<td>3</td>
+<td>6</td>
+<td><code>CCCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>B3</code></td>
+<td><code>BCS rel16</code> not taken</td>
+<td>4</td>
+<td>3</td>
+<td>5</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>B4</code></td>
+<td><code>LDY bp,X</code></td>
+<td>4</td>
+<td>3</td>
+<td>4</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>B5</code></td>
+<td><code>LDA bp,X</code></td>
+<td>4</td>
+<td>3</td>
+<td>4</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>B6</code></td>
+<td><code>LDX bp,Y</code></td>
+<td>4</td>
+<td>3</td>
+<td>4</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>B7</code></td>
+<td><code>SMB3 bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>4</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>B8</code></td>
+<td><code>CLV</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="even">
+<td><code>B9</code></td>
+<td><code>LDA abs,Y</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>BA</code></td>
+<td><code>TSX</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="even">
+<td><code>BB</code></td>
+<td><code>LDZ abs,X</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>BC</code></td>
+<td><code>LDY abs,X</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>BD</code></td>
+<td><code>LDA abs,X</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>BE</code></td>
+<td><code>LDX abs,Y</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>BF</code></td>
+<td><code>BBS3 bp,rel</code> taken</td>
+<td>6</td>
+<td>4</td>
+<td>4</td>
+<td><code>CCDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>BF</code></td>
+<td><code>BBS3 bp,rel</code> not taken</td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CCDCC</code></td>
+</tr>
+<tr class="even">
+<td><code>C0</code></td>
+<td><code>CPY imm</code></td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="odd">
+<td><code>C1</code></td>
+<td><code>CMP (bp,X)</code></td>
+<td>7</td>
+<td>5</td>
+<td>6</td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>C2</code></td>
+<td><code>CPZ imm</code></td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="odd">
+<td><code>C3</code></td>
+<td><code>DEW bp</code></td>
+<td>8</td>
+<td>6</td>
+<td>8</td>
+<td><code>C.DDCWWC</code></td>
+</tr>
+<tr class="even">
+<td><code>C4</code></td>
+<td><code>CPY bp</code></td>
+<td>4</td>
+<td>3</td>
+<td>3</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>C5</code></td>
+<td><code>CMP bp</code></td>
+<td>4</td>
+<td>3</td>
+<td>3</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>C6</code></td>
+<td><code>DEC bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>5</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>C7</code></td>
+<td><code>SMB4 bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>5</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>C8</code></td>
+<td><code>INY</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>C9</code></td>
+<td><code>CMP imm</code></td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="even">
+<td><code>CA</code></td>
+<td><code>DEX</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>CB</code></td>
+<td><code>ASW abs</code></td>
+<td>9</td>
+<td>7</td>
+<td>2</td>
+<td><code>CC.DDCWWC</code></td>
+</tr>
+<tr class="even">
+<td><code>CC</code></td>
+<td><code>CPY abs</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>CD</code></td>
+<td><code>CMP abs</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>CE</code></td>
+<td><code>DEC abs</code></td>
+<td>7</td>
+<td>5</td>
+<td>6</td>
+<td><code>CC.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>CF</code></td>
+<td><code>BBS4 bp,rel</code> taken</td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>CCDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>CF</code></td>
+<td><code>BBS4 bp,rel</code> not taken</td>
+<td>5</td>
+<td>4</td>
+<td>6</td>
+<td><code>CCDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>D0</code></td>
+<td><code>BNE rel</code> taken</td>
+<td>4</td>
+<td>2</td>
+<td>3</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>D0</code></td>
+<td><code>BNE rel</code> not taken</td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="odd">
+<td><code>D0</code></td>
+<td><code>BNE rel</code> taken, page cross</td>
+<td>4</td>
+<td>2</td>
+<td>4</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>D1</code></td>
+<td><code>CMP (bp),Y</code></td>
+<td>7</td>
+<td>5</td>
+<td>5</td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>D2</code></td>
+<td><code>CMP (bp),Z</code></td>
+<td>7</td>
+<td>5</td>
+<td>1 <span class="charged">(0)</span></td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>D3</code></td>
+<td><code>BNE rel16</code> taken</td>
+<td>5</td>
+<td>3</td>
+<td>9</td>
+<td><code>CCCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>D3</code></td>
+<td><code>BNE rel16</code> not taken</td>
+<td>4</td>
+<td>3</td>
+<td>8</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>D4</code></td>
+<td><code>CPZ bp</code></td>
+<td>4</td>
+<td>3</td>
+<td>4</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>D5</code></td>
+<td><code>CMP bp,X</code></td>
+<td>4</td>
+<td>3</td>
+<td>4</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>D6</code></td>
+<td><code>DEC bp,X</code></td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>D7</code></td>
+<td><code>SMB5 bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>D8</code></td>
+<td><code>CLD</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="odd">
+<td><code>D9</code></td>
+<td><code>CMP abs,Y</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>DA</code></td>
+<td><code>PHX</code></td>
+<td>3</td>
+<td>3</td>
+<td>2</td>
+<td><code>CWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>DB</code></td>
+<td><code>PHZ</code></td>
+<td>3</td>
+<td>3</td>
+<td>7</td>
+<td><code>CWC</code></td>
+</tr>
+<tr class="even">
+<td><code>DC</code></td>
+<td><code>CPZ abs</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>DD</code></td>
+<td><code>CMP abs,X</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>DE</code></td>
+<td><code>DEC abs,X</code></td>
+<td>7</td>
+<td>5</td>
+<td>7</td>
+<td><code>CC.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>DF</code></td>
+<td><code>BBS5 bp,rel</code> taken</td>
+<td>6</td>
+<td>4</td>
+<td>7</td>
+<td><code>CCDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>DF</code></td>
+<td><code>BBS5 bp,rel</code> not taken</td>
+<td>5</td>
+<td>4</td>
+<td>7</td>
+<td><code>CCDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>E0</code></td>
+<td><code>CPX imm</code></td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="even">
+<td><code>E1</code></td>
+<td><code>SBC (bp,X)</code></td>
+<td>7</td>
+<td>5</td>
+<td>6</td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>E2</code></td>
+<td><code>LDA (d,SP),Y</code></td>
+<td>8</td>
+<td>6</td>
+<td>2</td>
+<td><code>CCDDD.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>E3</code></td>
+<td><code>INW bp</code></td>
+<td>8</td>
+<td>6</td>
+<td>8</td>
+<td><code>C.DDCWWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>E4</code></td>
+<td><code>CPX bp</code></td>
+<td>4</td>
+<td>3</td>
+<td>3</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>E5</code></td>
+<td><code>SBC bp</code></td>
+<td>4</td>
+<td>3</td>
+<td>3</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>E6</code></td>
+<td><code>INC bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>5</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>E7</code></td>
+<td><code>SMB6 bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>5</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>E8</code></td>
+<td><code>INX</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="even">
+<td><code>E9</code></td>
+<td><code>SBC imm</code></td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="odd">
+<td><code>EA</code></td>
+<td><code>EOM / NOP</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="even">
+<td><code>EB</code></td>
+<td><code>ROW abs</code></td>
+<td>9</td>
+<td>6</td>
+<td>2</td>
+<td><code>CC.DDCWWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>EC</code></td>
+<td><code>CPX abs</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>ED</code></td>
+<td><code>SBC abs</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>EE</code></td>
+<td><code>INC abs</code></td>
+<td>7</td>
+<td>5</td>
+<td>6</td>
+<td><code>CC.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>EF</code></td>
+<td><code>BBS6 bp,rel</code> taken</td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>CCDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>EF</code></td>
+<td><code>BBS6 bp,rel</code> not taken</td>
+<td>5</td>
+<td>4</td>
+<td>6</td>
+<td><code>CCDCC</code></td>
+</tr>
+<tr class="even">
+<td><code>F0</code></td>
+<td><code>BEQ rel</code> taken</td>
+<td>4</td>
+<td>2</td>
+<td>3</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>F0</code></td>
+<td><code>BEQ rel</code> not taken</td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td><code>CC</code></td>
+</tr>
+<tr class="even">
+<td><code>F0</code></td>
+<td><code>BEQ rel</code> taken, page cross</td>
+<td>4</td>
+<td>2</td>
+<td>4</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>F1</code></td>
+<td><code>SBC (bp),Y</code></td>
+<td>7</td>
+<td>5</td>
+<td>5</td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>F2</code></td>
+<td><code>SBC (bp),Z</code></td>
+<td>7</td>
+<td>5</td>
+<td>1 <span class="charged">(0)</span></td>
+<td><code>CCDD.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>F3</code></td>
+<td><code>BEQ rel16</code> taken</td>
+<td>5</td>
+<td>3</td>
+<td>9</td>
+<td><code>CCCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>F3</code></td>
+<td><code>BEQ rel16</code> not taken</td>
+<td>4</td>
+<td>3</td>
+<td>8</td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>F4</code></td>
+<td><code>PHW imm16</code></td>
+<td>6</td>
+<td>5</td>
+<td>4</td>
+<td><code>CCCWWC</code></td>
+</tr>
+<tr class="even">
+<td><code>F5</code></td>
+<td><code>SBC bp,X</code></td>
+<td>4</td>
+<td>3</td>
+<td>4</td>
+<td><code>C.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>F6</code></td>
+<td><code>INC bp,X</code></td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>F7</code></td>
+<td><code>SMB7 bp</code></td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td><code>C.DCWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>F8</code></td>
+<td><code>SED</code></td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+<td><code>C</code></td>
+</tr>
+<tr class="even">
+<td><code>F9</code></td>
+<td><code>SBC abs,Y</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>FA</code></td>
+<td><code>PLX</code></td>
+<td>4</td>
+<td>3</td>
+<td>2</td>
+<td><code>CDCC</code></td>
+</tr>
+<tr class="even">
+<td><code>FB</code></td>
+<td><code>PLZ</code></td>
+<td>4</td>
+<td>3</td>
+<td>7</td>
+<td><code>CDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>FC</code></td>
+<td><code>PHW abs</code></td>
+<td>9</td>
+<td>7</td>
+<td>4</td>
+<td><code>CC.DDCWWC</code></td>
+</tr>
+<tr class="even">
+<td><code>FD</code></td>
+<td><code>SBC abs,X</code></td>
+<td>5</td>
+<td>4</td>
+<td>4</td>
+<td><code>CC.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>FE</code></td>
+<td><code>INC abs,X</code></td>
+<td>7</td>
+<td>5</td>
+<td>7</td>
+<td><code>CC.DCWC</code></td>
+</tr>
+<tr class="even">
+<td><code>FF</code></td>
+<td><code>BBS7 bp,rel</code> taken</td>
+<td>6</td>
+<td>4</td>
+<td>7</td>
+<td><code>CCDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>FF</code></td>
+<td><code>BBS7 bp,rel</code> not taken</td>
+<td>5</td>
+<td>4</td>
+<td>7</td>
+<td><code>CCDCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 05</code></td>
+<td><code>ORQ bp</code></td>
+<td>11</td>
+<td>7</td>
+<td>4 <span class="charged">(3)</span></td>
+<td><code>CCC.DDDDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 0D</code></td>
+<td><code>ORQ abs</code></td>
+<td>12</td>
+<td>8</td>
+<td>5 <span class="charged">(4)</span></td>
+<td><code>CCCC.DDDDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 12</code></td>
+<td><code>ORQ (bp)</code></td>
+<td>14</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>2 <span class="charged">(0)</span></td>
+<td><code>CCCCDD.DDDDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 25</code></td>
+<td><code>ANDQ bp</code></td>
+<td>11</td>
+<td>7</td>
+<td>4 <span class="charged">(3)</span></td>
+<td><code>CCC.DDDDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 2D</code></td>
+<td><code>ANDQ abs</code></td>
+<td>12</td>
+<td>8</td>
+<td>5 <span class="charged">(4)</span></td>
+<td><code>CCCC.DDDDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 32</code></td>
+<td><code>ANDQ (bp)</code></td>
+<td>14</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>2 <span class="charged">(0)</span></td>
+<td><code>CCCCDD.DDDDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 45</code></td>
+<td><code>EORQ bp</code></td>
+<td>11</td>
+<td>7</td>
+<td>4 <span class="charged">(3)</span></td>
+<td><code>CCC.DDDDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 4D</code></td>
+<td><code>EORQ abs</code></td>
+<td>12</td>
+<td>8</td>
+<td>5 <span class="charged">(4)</span></td>
+<td><code>CCCC.DDDDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 52</code></td>
+<td><code>EORQ (bp)</code></td>
+<td>14</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>2 <span class="charged">(0)</span></td>
+<td><code>CCCCDD.DDDDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 65</code></td>
+<td><code>ADCQ bp</code></td>
+<td>11</td>
+<td>7</td>
+<td>4 <span class="charged">(3)</span></td>
+<td><code>CCC.DDDDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 6D</code></td>
+<td><code>ADCQ abs</code></td>
+<td>12</td>
+<td>8</td>
+<td>5 <span class="charged">(4)</span></td>
+<td><code>CCCC.DDDDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 72</code></td>
+<td><code>ADCQ (bp)</code></td>
+<td>14</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>2 <span class="charged">(0)</span></td>
+<td><code>CCCCDD.DDDDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 85</code></td>
+<td><code>STQ bp</code></td>
+<td>9</td>
+<td>7</td>
+<td>4 <span class="charged">(3)</span></td>
+<td><code>CCCCWWWWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 8D</code></td>
+<td><code>STQ abs</code></td>
+<td>10</td>
+<td>8</td>
+<td>5 <span class="charged">(4)</span></td>
+<td><code>CCCCCWWWWC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 92</code></td>
+<td><code>STQ (bp)</code></td>
+<td>12</td>
+<td>9</td>
+<td>2 <span class="charged">(0)</span></td>
+<td><code>CCCCDDCWWWWC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 A5</code></td>
+<td><code>LDQ bp</code></td>
+<td>10</td>
+<td>7</td>
+<td>4 <span class="charged">(3)</span></td>
+<td><code>CCC.DDDDCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 AD</code></td>
+<td><code>LDQ abs</code></td>
+<td>11</td>
+<td>8</td>
+<td>5 <span class="charged">(4)</span></td>
+<td><code>CCCC.DDDDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 B2</code></td>
+<td><code>LDQ (bp)</code></td>
+<td>13</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>2 <span class="charged">(0)</span></td>
+<td><code>CCCCDD.DDDDCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 C5</code></td>
+<td><code>CPQ bp</code></td>
+<td>11</td>
+<td>7</td>
+<td>4 <span class="charged">(3)</span></td>
+<td><code>CCC.DDDDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 CD</code></td>
+<td><code>CPQ abs</code></td>
+<td>12</td>
+<td>8</td>
+<td>5 <span class="charged">(4)</span></td>
+<td><code>CCCC.DDDDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 D2</code></td>
+<td><code>CMPQ (bp)</code></td>
+<td>14</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>2 <span class="charged">(0)</span></td>
+<td><code>CCCCDD.DDDDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 E5</code></td>
+<td><code>SBCQ bp</code></td>
+<td>11</td>
+<td>7</td>
+<td>4 <span class="charged">(3)</span></td>
+<td><code>CCC.DDDDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 ED</code></td>
+<td><code>SBCQ abs</code></td>
+<td>12</td>
+<td>8</td>
+<td>5 <span class="charged">(4)</span></td>
+<td><code>CCCC.DDDDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 F2</code></td>
+<td><code>SBCQ (bp)</code></td>
+<td>14</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>2 <span class="charged">(0)</span></td>
+<td><code>CCCCDD.DDDDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 24</code></td>
+<td><code>BITQ bp</code></td>
+<td>11</td>
+<td>7</td>
+<td>4 <span class="charged">(3)</span></td>
+<td><code>CCC.DDDDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 2C</code></td>
+<td><code>BITQ abs</code></td>
+<td>12</td>
+<td>8</td>
+<td>5 <span class="charged">(4)</span></td>
+<td><code>CCCC.DDDDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 0A</code></td>
+<td><code>ASLQ</code></td>
+<td>4</td>
+<td>5</td>
+<td>3 <span class="charged">(2)</span></td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 06</code></td>
+<td><code>ASLQ bp</code></td>
+<td>17</td>
+<td>9 <span class="charged">(8)</span></td>
+<td>6 <span class="charged">(5)</span></td>
+<td><code>CCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 0E</code></td>
+<td><code>ASLQ abs</code></td>
+<td>18</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>7 <span class="charged">(6)</span></td>
+<td><code>CCCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 16</code></td>
+<td><code>ASLQ bp,X</code></td>
+<td>17</td>
+<td>9 <span class="charged">(8)</span></td>
+<td>7 <span class="charged">(6)</span></td>
+<td><code>CCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 1E</code></td>
+<td><code>ASLQ abs,X</code></td>
+<td>18</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>8 <span class="charged">(7)</span></td>
+<td><code>CCCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 4A</code></td>
+<td><code>LSRQ</code></td>
+<td>4</td>
+<td>5</td>
+<td>3 <span class="charged">(2)</span></td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 46</code></td>
+<td><code>LSRQ bp</code></td>
+<td>17</td>
+<td>9 <span class="charged">(8)</span></td>
+<td>6 <span class="charged">(5)</span></td>
+<td><code>CCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 4E</code></td>
+<td><code>LSRQ abs</code></td>
+<td>18</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>7 <span class="charged">(6)</span></td>
+<td><code>CCCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 56</code></td>
+<td><code>LSRQ bp,X</code></td>
+<td>17</td>
+<td>9 <span class="charged">(8)</span></td>
+<td>7 <span class="charged">(6)</span></td>
+<td><code>CCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 5E</code></td>
+<td><code>LSRQ abs,X</code></td>
+<td>18</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>8 <span class="charged">(7)</span></td>
+<td><code>CCCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 2A</code></td>
+<td><code>ROLQ</code></td>
+<td>4</td>
+<td>5</td>
+<td>3 <span class="charged">(2)</span></td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 26</code></td>
+<td><code>ROLQ bp</code></td>
+<td>17</td>
+<td>9 <span class="charged">(8)</span></td>
+<td>6 <span class="charged">(5)</span></td>
+<td><code>CCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 2E</code></td>
+<td><code>ROLQ abs</code></td>
+<td>18</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>7 <span class="charged">(6)</span></td>
+<td><code>CCCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 36</code></td>
+<td><code>ROLQ bp,X</code></td>
+<td>17</td>
+<td>9 <span class="charged">(8)</span></td>
+<td>7 <span class="charged">(6)</span></td>
+<td><code>CCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 3E</code></td>
+<td><code>ROLQ abs,X</code></td>
+<td>18</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>8 <span class="charged">(7)</span></td>
+<td><code>CCCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 6A</code></td>
+<td><code>RORQ</code></td>
+<td>4</td>
+<td>5</td>
+<td>3 <span class="charged">(2)</span></td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 66</code></td>
+<td><code>RORQ bp</code></td>
+<td>17</td>
+<td>9 <span class="charged">(8)</span></td>
+<td>6 <span class="charged">(5)</span></td>
+<td><code>CCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 6E</code></td>
+<td><code>RORQ abs</code></td>
+<td>18</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>7 <span class="charged">(6)</span></td>
+<td><code>CCCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 76</code></td>
+<td><code>RORQ bp,X</code></td>
+<td>17</td>
+<td>9 <span class="charged">(8)</span></td>
+<td>7 <span class="charged">(6)</span></td>
+<td><code>CCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 7E</code></td>
+<td><code>RORQ abs,X</code></td>
+<td>18</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>8 <span class="charged">(7)</span></td>
+<td><code>CCCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 43</code></td>
+<td><code>ASRQ</code></td>
+<td>4</td>
+<td>6</td>
+<td>9 <span class="charged">(8)</span></td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 44</code></td>
+<td><code>ASRQ bp</code></td>
+<td>17</td>
+<td>9 <span class="charged">(8)</span></td>
+<td>4 <span class="charged">(3)</span></td>
+<td><code>CCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 54</code></td>
+<td><code>ASRQ bp,X</code></td>
+<td>17</td>
+<td>9 <span class="charged">(8)</span></td>
+<td>5 <span class="charged">(4)</span></td>
+<td><code>CCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 1A</code></td>
+<td><code>INQ</code></td>
+<td>4</td>
+<td>5</td>
+<td>3 <span class="charged">(2)</span></td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 E6</code></td>
+<td><code>INQ bp</code></td>
+<td>17</td>
+<td>9 <span class="charged">(8)</span></td>
+<td>6 <span class="charged">(5)</span></td>
+<td><code>CCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 EE</code></td>
+<td><code>INQ abs</code></td>
+<td>18</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>7 <span class="charged">(6)</span></td>
+<td><code>CCCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 F6</code></td>
+<td><code>INQ bp,X</code></td>
+<td>17</td>
+<td>9 <span class="charged">(8)</span></td>
+<td>7 <span class="charged">(6)</span></td>
+<td><code>CCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 FE</code></td>
+<td><code>INQ abs,X</code></td>
+<td>18</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>8 <span class="charged">(7)</span></td>
+<td><code>CCCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 3A</code></td>
+<td><code>DEQ</code></td>
+<td>4</td>
+<td>5</td>
+<td>3 <span class="charged">(2)</span></td>
+<td><code>CCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 C6</code></td>
+<td><code>DEQ bp</code></td>
+<td>17</td>
+<td>9 <span class="charged">(8)</span></td>
+<td>6 <span class="charged">(5)</span></td>
+<td><code>CCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 CE</code></td>
+<td><code>DEQ abs</code></td>
+<td>18</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>7 <span class="charged">(6)</span></td>
+<td><code>CCCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 D6</code></td>
+<td><code>DEQ bp,X</code></td>
+<td>17</td>
+<td>9 <span class="charged">(8)</span></td>
+<td>7 <span class="charged">(6)</span></td>
+<td><code>CCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 DE</code></td>
+<td><code>DEQ abs,X</code></td>
+<td>18</td>
+<td>10 <span class="charged">(9)</span></td>
+<td>8 <span class="charged">(7)</span></td>
+<td><code>CCCC.DDDDCCCWWWWCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>EA 12</code></td>
+<td><code>ORA [bp],Z</code></td>
+<td>10</td>
+<td>6</td>
+<td>2</td>
+<td><code>CCCDDDD.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>EA 32</code></td>
+<td><code>AND [bp],Z</code></td>
+<td>10</td>
+<td>6</td>
+<td>2</td>
+<td><code>CCCDDDD.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>EA 52</code></td>
+<td><code>EOR [bp],Z</code></td>
+<td>10</td>
+<td>6</td>
+<td>2</td>
+<td><code>CCCDDDD.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>EA 72</code></td>
+<td><code>ADC [bp],Z</code></td>
+<td>10</td>
+<td>6</td>
+<td>2</td>
+<td><code>CCCDDDD.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>EA 92</code></td>
+<td><code>STA [bp],Z</code></td>
+<td>9</td>
+<td>6</td>
+<td>2</td>
+<td><code>CCCDDDDCW</code></td>
+</tr>
+<tr class="even">
+<td><code>EA B2</code></td>
+<td><code>LDA [bp],Z</code></td>
+<td>10</td>
+<td>6</td>
+<td>2</td>
+<td><code>CCCDDDD.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>EA D2</code></td>
+<td><code>CMP [bp],Z</code></td>
+<td>10</td>
+<td>6</td>
+<td>2</td>
+<td><code>CCCDDDD.DC</code></td>
+</tr>
+<tr class="even">
+<td><code>EA F2</code></td>
+<td><code>SBC [bp],Z</code></td>
+<td>10</td>
+<td>6</td>
+<td>2</td>
+<td><code>CCCDDDD.DC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 EA 12</code></td>
+<td><code>ORQ [bp]</code></td>
+<td>17</td>
+<td>11 <span class="charged">(10)</span></td>
+<td>3 <span class="charged">(2)</span></td>
+<td><code>CCCCCDDDD.DDDDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 EA 32</code></td>
+<td><code>ANDQ [bp]</code></td>
+<td>17</td>
+<td>11 <span class="charged">(10)</span></td>
+<td>3 <span class="charged">(2)</span></td>
+<td><code>CCCCCDDDD.DDDDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 EA 52</code></td>
+<td><code>EORQ [bp]</code></td>
+<td>17</td>
+<td>11 <span class="charged">(10)</span></td>
+<td>3 <span class="charged">(2)</span></td>
+<td><code>CCCCCDDDD.DDDDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 EA 72</code></td>
+<td><code>ADCQ [bp]</code></td>
+<td>17</td>
+<td>11 <span class="charged">(10)</span></td>
+<td>3 <span class="charged">(2)</span></td>
+<td><code>CCCCCDDDD.DDDDCCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 EA 92</code></td>
+<td><code>STQ [bp]</code></td>
+<td>15</td>
+<td>11 <span class="charged">(10)</span></td>
+<td>3 <span class="charged">(2)</span></td>
+<td><code>CCCCCDDDDCWWWWC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 EA B2</code></td>
+<td><code>LDQ [bp]</code></td>
+<td>16</td>
+<td>11 <span class="charged">(10)</span></td>
+<td>3 <span class="charged">(2)</span></td>
+<td><code>CCCCCDDDD.DDDDCC</code></td>
+</tr>
+<tr class="odd">
+<td><code>42 42 EA D2</code></td>
+<td><code>CMPQ [bp]</code></td>
+<td>17</td>
+<td>11 <span class="charged">(10)</span></td>
+<td>3 <span class="charged">(2)</span></td>
+<td><code>CCCCCDDDD.DDDDCCC</code></td>
+</tr>
+<tr class="even">
+<td><code>42 42 EA F2</code></td>
+<td><code>SBCQ [bp]</code></td>
+<td>17</td>
+<td>11 <span class="charged">(10)</span></td>
+<td>3 <span class="charged">(2)</span></td>
+<td><code>CCCCCDDDD.DDDDCCC</code></td>
+</tr>
+</tbody>
+</table>
+<!-- /timing-table -->
 <h2 id="appendix-e-key-registers">Appendix E: Key Registers</h2>
 <p>This is a quick reference to the registers used in this book. The
 MEGA65 Book's register appendices document every register and bit. Most
@@ -2894,38 +5991,46 @@ branch has the newest changes; <code>iomap.txt</code> lists the I/O
 registers.</td>
 </tr>
 <tr class="odd">
+<td><a href="https://github.com/CTalkobt/mmemu/tree/master/tests/45gs02/ghdl">mmsim's
+GHDL timing harness</a></td>
+<td>Scripts that run mega65-core's <code>gs4510.vhdl</code> in the GHDL
+VHDL simulator and record every opcode's cycles at each speed and its
+bus use, clock by clock. The source of Appendix D's Instruction Timing
+table (<code>timings.csv</code>).</td>
+</tr>
+<tr class="even">
 <td><a href="https://github.com/MEGA65/mega65-tools">mega65-tools</a></td>
 <td>The MEGA65 team's tools for a PC: <code>etherload</code>,
 <code>mega65_ftp</code>, <code>m65</code> and others. Its source is
 the description of the etherload protocol given in Appendix K.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="https://dansanderson.com/mega65/">Dan Sanderson's MEGA65
 pages</a></td>
 <td>Articles, tutorials and the <em>MEGA65 Digest</em> newsletter by a
 member of the MEGA65 team, including the
 project's history in "MEGA65: The First Ten Years".</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="https://github.com/MEGA65/mega65-rom-public/blob/main/CHANGELOG.md">MEGA65
 ROM change log</a></td>
 <td>What changed in each ROM release from 920288 onwards, used to say
 which ROM introduced a BASIC 65 or KERNAL feature.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="https://www.m-e-g-a.org/mega65-rom-history/">MEGA65 ROM
 history</a></td>
 <td>Change notes for the earlier ROMs, from January 2021 to ROM 920376
 in July 2022.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="https://cc65.github.io/doc/cpus.html">cc65 CPU
 reference</a></td>
 <td>The instruction sets and opcodes of the 6502 family as the cc65
 assembler knows them, including the 4510 and 45GS02. Appendix D and
 Chapter 10 are checked against it.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="https://files.mega65.org/html/main.php?view=article">MEGA65
 Filehost articles</a></td>
 <td>Articles written by MEGA65 owners and team members: short BASIC 65,

@@ -31,7 +31,7 @@ Language</title>
 <h1
 id="programming-the-mega65--chapter-7-45gs02-machine-language">Programming
 the MEGA65 — Chapter 7: 45GS02 Machine Language</h1>
-<p>Oct 4, 2026 · Updated Dec 12, 2026 · @Craig Taylor</p>
+<p>Oct 4, 2026 · Updated Dec 15, 2026 · @Craig Taylor</p>
 <p class="downloads">Disk image: <a href="code/ch07/ch07.d81">ch07.d81</a> holds this chapter's complete program. It can also be downloaded from the links above its listing, and every listing has a Copy button.</p>
 <h2 id="introduction">Introduction</h2>
 <p>Machine language is the processor's own language: the bytes the
@@ -545,26 +545,47 @@ On the 65C02, STZ means "store zero". On the 65CE02, and therefore the
 zero. When moving 65C02 code to the MEGA65, either keep Z at zero or
 replace each STZ with a load and store of A.</p>
 <h3 id="timing">Timing</h3>
-<p>The 45GS02's instruction timing depends on its speed (MEGA65 Book, p.
-K-5):</p>
+<p>The 45GS02 always runs at 40.5 MHz. At the slower speeds it runs
+each instruction at full speed and then waits until enough slow cycles
+have passed, so its timing depends on the speed in two different
+ways (mega65-core, gs4510.vhdl; <a
+href="appendices.html#instruction-timing">Appendix D, Instruction
+Timing</a>, gives every opcode's time):</p>
 <ul>
-<li><strong>At 1, 2 and 3.5 MHz</strong>, each instruction takes the
-same number of cycles as on a 6502, so programs run at the expected
-speed. The individual memory accesses inside an instruction are not
-guaranteed to fall on the same cycles as on a 6502, however; the
-instruction usually finishes early and the CPU then idles. Timing can be
-off by up to about 7 microseconds, which is harmless for nearly all
-software, including most fast loaders, but defeats tricks such as VIC-II
-variable screen positioning that depend on exact write cycles.</li>
-<li><strong>At 40.5 MHz</strong>, instructions take as few cycles as
-they can. Most are faster than on a 6502, branches especially, but LDA,
-LDX, LDY and LDZ usually take one extra cycle. Chapter 10 does not list
-cycle counts for this reason; the MEGA65 Book's instruction appendix
-gives them, with footnotes for each speed.</li>
+<li><strong>At 1, 2 and 3.5 MHz</strong>, an instruction takes the
+number of cycles a table in the core gives for its opcode: the 6502's
+count at 1 and 2 MHz, and the 65CE02's at 3.5 MHz. So the 6502's own
+instructions take the same number of cycles as on a C64. The
+individual memory accesses inside an instruction do not fall on the
+same cycles as on a 6502, however; the instruction finishes early and
+the CPU then idles. Timing can be off by up to about 7 microseconds,
+which is harmless for nearly all software, including most fast
+loaders, but defeats tricks such as VIC-II variable screen positioning
+that depend on exact write cycles (MEGA65 Book, p. K-5).</li>
+<li><strong>The 45GS02's new opcodes</strong> also get the 6502's count
+at 1 and 2 MHz, for whatever undocumented instruction the 6502 has with
+that number. <code>LDA (bp),Z</code> takes 1 cycle and
+<code>INZ</code> 7, and each prefix byte is charged on its own, so
+<code>LDQ bp</code> costs about the same as <code>LDA bp</code>.</li>
+<li><strong>At 40.5 MHz</strong>, an instruction takes as many cycles
+as the CPU needs for its memory accesses. A load usually takes one cycle more
+than on a 6502, while it waits for the data, and so does a
+read-modify-write. A store or push takes no more than on a 6502,
+counting the cycle after the write, in which the next opcode is
+fetched. Implied instructions such as <code>INX</code> take 1 cycle.
+<code>LDA bp</code> takes 4 cycles, <code>STA bp</code> 3, <code>INC
+bp</code> 6, <code>LDQ bp</code> 10 and <code>LDA [bp],Z</code> 10.</li>
+<li><strong>Branches and page crossings.</strong> At 40.5 MHz a taken
+branch costs 2 more cycles (1 for a 16-bit branch); at 1 and 2 MHz 1
+more, plus 1 if it lands on another page. No speed charges for crossing
+a page with indexed addressing.</li>
 </ul>
-<p>Prefix bytes cost time too: a quad or flat instruction must also
-execute its prefix bytes, so <code>LDQ</code> takes longer than
-<code>LDA</code>, though far less than the four loads it replaces.</p>
+<p>Because each speed counts cycles of its own clock, a figure at 1 MHz
+can be smaller than the same instruction's figure at 40.5 MHz while
+still taking far longer: <code>LDQ bp</code> takes 10 cycles (0.25 µs)
+at 40.5 MHz and 4 cycles (4 µs) at 1 MHz. Chapter 10 does not list
+cycle counts; the MEGA65 Book's instruction appendix gives some, but
+they often disagree with what the core does, so use Appendix D's.</p>
 <p>The 45GS02 can also switch to a 6502 personality, in which the new
 opcodes are replaced by the NMOS 6502's undocumented instructions. The
 Book warns that this mode is incomplete and that most undocumented

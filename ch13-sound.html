@@ -29,7 +29,7 @@
 <nav class="chapnav"><span><a href="ch12-graphics.html">&larr; Previous</a></span><a href="index.html">Contents</a><span><a href="ch14-sd-card-and-mass-storage.html">Next &rarr;</a></span></nav>
 <h1 id="programming-the-mega65--chapter-13-sound">Programming the MEGA65
 — Chapter 13: Sound</h1>
-<p>Oct 4, 2026 · Updated Nov 22, 2026 · @Craig Taylor</p>
+<p>Oct 4, 2026 · Updated Dec 15, 2026 · @Craig Taylor</p>
 <p class="downloads">Disk image: <a href="code/ch13/ch13.d81">ch13.d81</a> holds this chapter's 5 complete programs. Each can also be downloaded from the links above its listing, and every listing has a Copy button.</p>
 <h2 id="introduction">Introduction</h2>
 <p>The C64 had one SID. The MEGA65 has four, giving twelve voices, plus
@@ -989,6 +989,18 @@ plays.</li>
 reads memory, such as <code>loop: JMP loop</code>, starves audio DMA.
 Add a read, such as <code>LDA $1234</code>, to any idle loop.</li>
 </ul>
+<p>A simulation of the core shows the detail. An instruction that
+loads, compares or modifies a value in memory, such as <code>LDA</code>,
+<code>ADC</code>, <code>CMP</code>, <code>BIT</code> or
+<code>INC</code>, leaves exactly one idle cycle, just before the value
+arrives; a read from I/O leaves its cycles idle too. Stores, pushes and
+pulls, immediates, implied instructions, jumps, subroutine calls and
+returns, and branches, including <code>BBR</code> and <code>BBS</code>,
+leave none. Each
+channel's fetch takes the first idle cycle after the fetch is due, and
+the next can follow three cycles later. <a
+href="appendices.html#instruction-timing">Appendix D</a> shows each
+instruction's idle cycles (mega65-core, gs4510.vhdl).</p>
 <p>Audio DMA also keeps running during ordinary DMA jobs, stealing
 cycles from them so that playback is not interrupted (MEGA65 Book, p.
 P-3).</p>

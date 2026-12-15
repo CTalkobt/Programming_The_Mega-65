@@ -12,6 +12,13 @@
 <p>The full history is in the <a
 href="https://github.com/CTalkobt/Programming_The_Mega-65/commits/main">Git
 repository</a>.</p>
+<h2 id="2026-12-15">December 15, 2026</h2>
+<ul>
+<li>Appendix D: new section, Instruction Timing: every opcode's cycles at 40.5, 3.5 and 1/2 MHz, with the flat and quad forms, taken and untaken branches, and each instruction's bus use at 40.5 MHz, from a simulation of the MEGA65's CPU source in GHDL. It explains why the counts at the slow speeds can be smaller than at 40.5 MHz, the strange 1 MHz times of the 45GS02's new opcodes, and where the MEGA65 Book's counts differ.</li>
+<li>Chapter 7: Timing rewritten from the simulation. The slow speeds charge the 6502's or 65CE02's count for each opcode byte, the new opcodes and prefixes included; a load takes one cycle more at 40.5 MHz, while stores and pushes take no more than on a 6502; and a taken branch still costs cycles at 40.5 MHz, which the MEGA65 Book says it does not.</li>
+<li>Chapter 13: which instructions leave audio DMA an idle cycle, and how often a channel can fetch.</li>
+<li>Chapters 5, 8 and 10: the cost of flat <code>[zp],Z</code> access corrected to three cycles at 40.5 MHz, and the pointers to cycle counts now lead to Appendix D.</li>
+</ul>
 <h2 id="2026-12-14">December 14, 2026</h2>
 <ul>
 <li>Chapter 11: new subsection, Attaching a disk image: the errors attach returns, what detaching does to the real drive, and a warning, from a MEGA65, not to use the floppy controller after a failed attach. Also notes that a PETSCII name fails with error <code>$88</code> and that geterrorcode keeps the last failure's code.</li>

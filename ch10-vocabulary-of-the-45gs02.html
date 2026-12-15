@@ -31,7 +31,7 @@
 <h1
 id="programming-the-mega65--chapter-10-vocabulary-of-the-45gs02">Programming
 the MEGA65 — Chapter 10: Vocabulary of the 45GS02</h1>
-<p>Oct 4, 2026 · Updated Dec 12, 2026 · @Craig Taylor</p>
+<p>Oct 4, 2026 · Updated Dec 15, 2026 · @Craig Taylor</p>
 <h2 id="introduction">Introduction</h2>
 <p>This chapter is a reference to every instruction the 45GS02 executes,
 in alphabetical order. Each entry gives the operation, the flags it
@@ -47,10 +47,13 @@ undocumented opcodes of the kind C64 programmers know; a separate 6502
 compatibility mode, which the Book describes as incomplete and
 untested, emulates some of them (MEGA65 Book, 45GS02 and 6502
 instruction sets appendix).</p>
-<p>Cycle counts are not given here. The 45GS02's native timings differ
-from the 6502's, and at 40.5 MHz they also depend on memory type and
-wait states; Chapter 7 discusses timing, and the MEGA65 Book's CPU
-chapter is the authority.</p>
+<p>Cycle counts are not given here. The 45GS02's timings differ from
+the 6502's, depend on the CPU speed, and at 40.5 MHz also on memory
+type and wait states. <a
+href="ch07-45gs02-machine-language.html#timing">Chapter 7</a> discusses
+timing, and <a href="appendices.html#instruction-timing">Appendix D,
+Instruction Timing</a>, gives every instruction's cycle count at each
+speed.</p>
 <h3 id="addressing-mode-abbreviations">Addressing mode
 abbreviations</h3>
 <table>
