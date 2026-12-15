@@ -29,7 +29,7 @@
 <nav class="chapnav"><span><a href="ch10-vocabulary-of-the-45gs02.html">&larr; Previous</a></span><a href="index.html">Contents</a><span><a href="ch12-graphics.html">Next &rarr;</a></span></nav>
 <h1 id="programming-the-mega65--chapter-11-mega65-rom-guide">Programming
 the MEGA65 — Chapter 11: MEGA65 ROM Guide</h1>
-<p>Oct 4, 2026 · Updated Nov 26, 2026 · @Craig Taylor</p>
+<p>Oct 4, 2026 · Updated Dec 14, 2026 · @Craig Taylor</p>
 <p class="downloads">Disk image: <a href="code/ch11/ch11.d81">ch11.d81</a> holds this chapter's 3 complete programs. Each can also be downloaded from the links above its listing, and every listing has a Copy button.</p>
 <h2 id="introduction">Introduction</h2>
 <p>The MEGA65's ROM holds the KERNAL, the screen editor, BASIC 65, the
@@ -1645,6 +1645,72 @@ name's page. The file services work on the FAT32 file system of the SD
 cards, not on floppy disks or disk images (MEGA65 Book, pp. N-4,
 N-42; <a href="https://github.com/MEGA65/mega65-core">mega65-core</a>,
 Hyppo <code>dos.asm</code>).</p>
+<p>Some compilers and assemblers store strings as PETSCII unless told
+otherwise, so check how the name is encoded. On a MEGA65, the name
+<code>EASYASM.D81</code> as upper-case ASCII found and attached the
+image, while the same name in PETSCII (<code>$C5 $C1 $D3</code>…)
+failed with error <code>$88</code>. geterrorcode keeps the code of the
+last service that failed: after that failure, a setname that succeeded
+left it at <code>$88</code>. So call it straight after the failure, or
+use the code that came back in A.</p>
+<h4 id="attaching-a-disk-image">Attaching a disk image</h4>
+<p>attach (<code>$4A</code>) needs the image's name from setname. It
+finds the image in the current directory and checks that the image is
+the right length and stored in one piece on the card. Then it points
+drive 0 or 1 at the image, which sets bits 0-2 or 3-5 of
+<code>$D68B</code> (Hyppo <code>dos.asm</code>, <code>dos_diskattach</code>).
+If it fails, the carry is clear and A holds one of these codes:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Code</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>$81</code></td>
+<td>The name is too long</td>
+</tr>
+<tr class="even">
+<td><code>$88</code></td>
+<td>No file of that name in the current directory, which includes a name
+in the wrong encoding</td>
+</tr>
+<tr class="odd">
+<td><code>$8A</code></td>
+<td>The file is not the length of a D81</td>
+</tr>
+<tr class="even">
+<td><code>$8B</code></td>
+<td>The file is fragmented on the card (Chapter 14, <a href="ch14-sd-card-and-mass-storage.html#keeping-disk-images-in-one-piece">Keeping
+disk images in one piece</a>)</td>
+</tr>
+<tr class="odd">
+<td><code>$8F</code></td>
+<td>The image is already attached to the other drive</td>
+</tr>
+</tbody>
+</table>
+<p>To detach, call attach with bit 7 of X set. Unless bit 6 is also
+set, the drive goes back to the real floppy drive: on a MEGA65,
+<code>$4A</code> with X = <code>$80</code> changed <code>$D6A1</code>
+from <code>$08</code> to <code>$09</code>, setting bit 0, which puts
+drive 0 on the real drive. X = <code>$C0</code> leaves the drive with
+nothing attached. Chapter 14 has a routine that attaches an image (<a href="ch14-sd-card-and-mass-storage.html#mounting-an-image-from-machine-language">Mounting
+an image from machine language</a>).</p>
+<p class="warning"><strong>Warning:</strong> test the carry after
+attach, and leave the floppy controller (<code>$D080-$D08F</code>,
+Chapter 15) alone if it failed. On a MEGA65 in December 2026, an
+attach that failed with <code>$88</code>, followed by sector reads
+through the floppy controller with no disk in the real drive, left the
+Hypervisor unable to read files from the SD card. The next etherload
+got no answer, because the Hypervisor kept retrying its load of
+<code>ETHLOAD.M65</code> with the border changing colour, and only a
+reset recovered. Either step on its own did no harm, and the cause is
+not known. After a failed attach, the controller waited for the real
+drive to spin up: BUSY stayed set for about 56,600 loops of a polling
+loop, where it otherwise clears at once.</p>
 <h3 id="versions">Versions</h3>
 <p>Hyppo is updated with the MEGA65 core, independently of the ROM. In
 August 2026, for example, a pull request was opened against mega65-core

@@ -31,7 +31,7 @@ Drive</title>
 <h1
 id="programming-the-mega65--chapter-15-using-the-disk-drive">Programming
 the MEGA65 — Chapter 15: Using the Disk Drive</h1>
-<p>Oct 4, 2026 · Updated Dec 13, 2026 · @Craig Taylor</p>
+<p>Oct 4, 2026 · Updated Dec 14, 2026 · @Craig Taylor</p>
 <p class="downloads">Disk image: <a href="code/ch15/ch15.d81">ch15.d81</a> holds this chapter's 11 complete programs. Each can also be downloaded from the links above its listing, and every listing has a Copy button.</p>
 <h2 id="introduction">Introduction</h2>
 <p>Most of this chapter applies equally to a disk image on the SD card,
@@ -1006,15 +1006,28 @@ sector 1 is sector 790, and track 79 side 1 sector 10 is sector 1599,
 the last. Bit 3 of <code>$D080</code> made no difference to an image,
 and the D81 header and first BAM block came back in the two halves of
 one buffer, as above.</p>
+<p>On a MEGA65, with a D81 attached through the Hypervisor, a test
+program read the image twice: each 512-byte sector straight from the SD
+card, and each physical sector through the controller. All 1,600
+controller reads matched the formula, and each ended with status
+<code>$44</code> in <code>$D082</code> and <code>$A9</code> in
+<code>$D083</code>. Bit 3 of <code>$D080</code> made no difference here
+either.</p>
 <p class="warning"><strong>Warning:</strong> for a disk image the
-controller checks the track and sector only loosely. A sector of 11 to
-20 on side 0 does not fail: it reaches the sectors of side 1, so track
-1 sector 11 reads track 1 side 1 sector 1 (in the core's formula and in
-Xemu). A track of 80 or more makes the core go to the first sector of
-the image, without an error (<a href="https://github.com/MEGA65/mega65-core">mega65-core</a>, <code>sdcardio.vhdl</code>); Xemu reports RNF instead. A read
-can then return the wrong data, and on the MEGA65 a write can overwrite
-the wrong sector or the start of the disk. Check the track and sector
-before writing.</p>
+controller checks the track and sector only loosely, and reports no
+error for values a real disk doesn't have. On a MEGA65, a sector of 11
+to 20 on side 0 reached the sectors of side 1, so track 20 sector 11
+read track 20 side 1 sector 1, and sector 21 reached the next track:
+track 20 sector 21 read track 21 side 0 sector 1. Any side value other
+than 0 in <code>$D086</code>, such as 2 or <code>$FF</code>, read side
+1. A track of 80 or more, and a sector of 0 or 255, filled the buffer
+with zeros: the core's source sends a track of 80 or more, a sector of
+0, or a sector above 21 on side 0 or above 11 on side 1, to the image's
+first sector (<a href="https://github.com/MEGA65/mega65-core">mega65-core</a>,
+<code>sdcardio.vhdl</code>), which was empty in the image tested. Xemu
+reports RNF for a track of 80 or more instead. A read can then return
+the wrong data, and a write can overwrite the wrong sector or the start
+of the disk. Check the track, sector and side before writing.</p>
 <h3 id="auto-tune">Auto-tune</h3>
 <p>The F011 does not know where the drive's head is. It counts the step
 commands it has sent, and if the drive misses a step or takes an extra
@@ -1070,8 +1083,10 @@ program prints the name of the disk in drive 0, from its header:</p>
 <p>Line 50 fills the three registers from <code>$D084</code> with one
 POKE. The name is 16 characters from byte 4 of the header, padded with
 <code>$A0</code>. In Xemu, with this chapter's disk image mounted, the
-program prints <code>DISK NAME: CH15 PROGRAMS</code>. With no disk in
-the drive and no image mounted, the read ends at once with RNF set.</p>
+program prints <code>DISK NAME: CH15 PROGRAMS</code>, and on a MEGA65
+with <code>PASCAL65.D81</code> mounted it printed that image's name,
+<code>PASCAL65</code>. With no disk in the drive and no image mounted,
+the read ends at once with RNF set.</p>
 <h3 id="writing-and-formatting">Writing and formatting</h3>
 <p>Writing is the same, except that the program fills the buffer with
 all 512 bytes first and gives <code>$84</code> instead of

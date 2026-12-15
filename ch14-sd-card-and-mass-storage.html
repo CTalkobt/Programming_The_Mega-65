@@ -31,7 +31,7 @@ Storage</title>
 <h1
 id="programming-the-mega65--chapter-14-the-sd-card-and-mass-storage">Programming
 the MEGA65 — Chapter 14: The SD Card and Mass Storage</h1>
-<p>Oct 4, 2026 · Updated Dec 13, 2026 · @Craig Taylor</p>
+<p>Oct 4, 2026 · Updated Dec 14, 2026 · @Craig Taylor</p>
 <p class="downloads">Disk image: <a href="code/ch14/ch14.d81">ch14.d81</a> holds this chapter's 2 complete programs. Each can also be downloaded from the links above its listing, and every listing has a Copy button.</p>
 <h2 id="introduction">Introduction</h2>
 <p>In West's book this chapter covered the C64's cassette tape. The
@@ -535,7 +535,13 @@ mfail   rts               ; carry set: mounted
         .align 256
 iname   .text &quot;MEGA65.D81&quot;, 0   ; ASCII, as above</code></pre>
 <p>This mounts the image on the second managed drive; X = 0 chooses the
-first, and X = <code>$80</code> or <code>$81</code> unmounts one. The
+first, and X = <code>$80</code> or <code>$81</code> unmounts one and
+puts the real drive back in its place (<code>$C0</code> or
+<code>$C1</code> leaves the drive empty). If the carry comes back clear, A holds
+the reason, such as <code>$88</code> for an image that isn't there or
+<code>$8B</code> for a fragmented one; Chapter 11 lists them (<a href="ch11-mega65-rom-guide.html#attaching-a-disk-image">Attaching
+a disk image</a>). Don't go on to read sectors through the floppy
+controller after a failure: Chapter 11's warning explains why. The
 service needs Hyppo 1.3; on an older Hypervisor use d81attach0 or
 d81attach1 instead. It does only the Hypervisor's part of the job.
 BASIC's MOUNT also remembers the image for the next reset and tells the
