@@ -2249,6 +2249,17 @@ the CPU does with them is not documented. <code>$42 $42 $42</code> in
 particular is not a 32-bit negate, as Chapter 10 explains under <a
 href="ch10-vocabulary-of-the-45gs02.html#the-quad-instructions">The
 Quad Instructions</a>.</p>
+<p>A third prefix, <code>$D8 $D8</code> (two CLDs), turns JMP
+(<code>$4C</code>), JSR (<code>$20</code>, <code>$22</code>,
+<code>$23</code>) and RTS (<code>$60</code>) into far jumps. A far JMP
+or JSR to an absolute address takes a four-byte address, so
+<code>$D8 $D8 $4C</code> is a seven-byte instruction. The MEGA65 Book
+does not document this prefix. On a MEGA65 in December 2026 only the far
+JMP worked; the far JSRs and far RTS push or pull wrong addresses. <a
+href="ch10-vocabulary-of-the-45gs02.html#the-far-jump-prefix">Chapter
+10, The far-jump prefix</a> gives the details. The prefix is enabled by
+<code>$D67D</code> bit 1, a Hypervisor register that Hyppo sets at
+boot; a program reading <code>$D67D</code> sees <code>$00</code> even so.</p>
 <h3 id="instruction-timing">Instruction Timing</h3>
 <p>The table below gives every opcode's time at each CPU speed, with
 the flat and quad forms and, for branches, the times taken and not

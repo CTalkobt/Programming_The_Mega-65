@@ -14,6 +14,8 @@ href="https://github.com/CTalkobt/Programming_The_Mega-65/commits/main">Git
 repository</a>.</p>
 <h2 id="2026-12-15">December 15, 2026</h2>
 <ul>
+<li>Chapter 10: new subsection, The far-jump prefix: the undocumented <code>$D8 $D8</code> prefix that turns JMP, JSR and RTS into far jumps, how a far JMP maps its target, and a warning that only the far JMP worked when tested on a MEGA65. The prefix table and the note on unintended prefixes now include it.</li>
+<li>Appendix D: Prefixed Opcodes now mentions the far-jump prefix and its encoding.</li>
 <li>Appendix D: new section, Instruction Timing: every opcode's cycles at 40.5, 3.5 and 1/2 MHz, with the flat and quad forms, taken and untaken branches, and each instruction's bus use at 40.5 MHz, from a simulation of the MEGA65's CPU source in GHDL. It explains why the counts at the slow speeds can be smaller than at 40.5 MHz, the strange 1 MHz times of the 45GS02's new opcodes, and where the MEGA65 Book's counts differ.</li>
 <li>Chapter 7: Timing rewritten from the simulation. The slow speeds charge the 6502's or 65CE02's count for each opcode byte, the new opcodes and prefixes included; a load takes one cycle more at 40.5 MHz, while stores and pushes take no more than on a 6502; and a taken branch still costs cycles at 40.5 MHz, which the MEGA65 Book says it does not.</li>
 <li>Chapter 13: which instructions leave audio DMA an idle cycle, and how often a channel can fetch.</li>

@@ -1316,6 +1316,13 @@ front of an ordinary instruction.</p>
 <td><code>$42 $42 $EA</code></td>
 <td>Both: a quad instruction with flat addressing</td>
 </tr>
+<tr class="even">
+<td>CLD CLD</td>
+<td><code>$D8 $D8</code></td>
+<td>JMP, JSR or RTS becomes a far jump to a 32-bit address. Only far
+JMP worked when tested: see <a href="#the-far-jump-prefix">The far-jump
+prefix</a></td>
+</tr>
 </tbody>
 </table>
 <p>NEG and NOP were chosen because they are single-cycle instructions on
@@ -1341,7 +1348,8 @@ creates a quad prefix. A NEG placed directly before a quad instruction
 makes three in a row: the sequence is no longer a clean prefix, and what
 the CPU then does with the instruction has not been documented. Place
 padding NOPs elsewhere, do not negate A twice in a row, and do not end a
-calculation with NEG just before a quad instruction.</p>
+calculation with NEG just before a quad instruction. Two CLDs in a row
+directly before a JMP, JSR or RTS make a far jump, so clear D once.</p>
 <p><strong>Emulators.</strong> The prefixes' side effects are where an
 emulator and the CPU most easily differ. Xemu matches the MEGA65 on
 STQ's flags, but it runs <code>$42 $42 $42</code> as a 32-bit negate,
@@ -1350,6 +1358,50 @@ href="https://github.com/lgblgblgb/xemu">Xemu</a>,
 <code>cpu65.c</code>, November 2026). Test quad code on a MEGA65 before
 trusting it, above all code that depends on what the prefix bytes do as
 ordinary NEGs and NOPs.</p>
+<h3 id="the-far-jump-prefix">The far-jump prefix</h3>
+<p>The core has a third prefix that the MEGA65 Book does not document.
+Two CLDs, <code>$D8 $D8</code>, in front of JMP, JSR or RTS make a
+<em>far</em> jump: the JMP and JSR take a four-byte address, low byte
+first, and the RTS is meant to pull a four-byte return address
+(<a href="https://github.com/MEGA65/mega65-core">mega65-core</a>,
+<code>gs4510.vhdl</code>). No assembler has a mnemonic for it, so write
+the bytes out:</p>
+<pre><code>        .byte $d8,$d8,$4c       ; far JMP ...
+        .byte $23,$01,$05,$00   ; ... to $00050123</code></pre>
+<p>A far jump does not simply set the PC. It changes the lower half of
+the MAP: <code>$4000-$7FFF</code> is mapped to the 16 KB page that holds
+the target address, <code>$0000-$3FFF</code> is left unmapped, and the
+PC becomes <code>$4000</code> plus the target's offset within its page.
+The mapping does not subtract <code>$4000</code>, so the code that runs
+is at the target address <em>plus</em> <code>$4000</code>. On a MEGA65
+the jump above ran the code at physical <code>$54123</code>, which the
+CPU saw at <code>$4123</code>. To run code at physical address
+<var>P</var>, jump to <var>P</var> − <code>$4000</code>. The upper half
+of the MAP is unchanged, and bits 28-31 of the address must be 0: bit 31
+selects virtual addresses, which the Hypervisor does not support, and
+bits 28-30 are ignored.</p>
+<p>The caller's MAP is not saved anywhere. Code reached this way must
+restore the mapping it wants itself. One way is a far JMP to
+<code>$00003E00</code>, which maps <code>$4000-$7FFF</code> to bank 0
+unchanged and continues at <code>$7E00</code>; code there can load the
+map it saved earlier and run MAP and EOM (see <a
+href="ch05-mega65-architecture.html#the-map-instruction">The MAP
+instruction</a>).</p>
+<p class="warning"><strong>Warning:</strong> only the far JMP worked
+when the prefix was tested on a MEGA65 in December 2026. A far JSR
+pushes four bytes but never writes the first one, so the top byte of
+the return address is whatever was on the stack before, and the PC it
+pushes is one too high. A far RTS, and far <code>JSR ($nnnn)</code> and
+<code>JSR ($nnnn,X)</code>, take the low byte of their address from the
+instruction stream instead of the stack or the pointer, so they land at
+an address that depends on the code that follows them. A far JSR and
+far RTS therefore cannot be used as a pair, and the test that tried it
+never came back. The core's developers call the feature a partial
+implementation, and atomic MAP instructions proposed for a future core
+may replace it (<a
+href="https://github.com/MEGA65/mega65-core/issues/819">mega65-core
+issue #819</a>). Treat even the far JMP as an undocumented feature that a
+later core may change.</p>
 <h3 id="differences-from-the-65c02">Differences from the 65C02</h3>
 <p>Code written for the 65C02 mostly runs unchanged, but these
 differences can catch it out:</p>
